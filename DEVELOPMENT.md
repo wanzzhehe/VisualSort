@@ -18,7 +18,7 @@
 - 当前动画继续按已准备的算法步骤和数据分布播放；新的算法/脚本选择在下一次重新开始或点击重置后生效。数据分布、生成器内容、规模、数值范围或排序范围变化仍会重新生成数据并回到初始状态。
 
 ### 外部编辑器编辑 JS 脚本
-- 在“JS 排序”和“JS 生成器”标签页的标题行新增“外部编辑”按钮：将当前编辑区内容以 UTF-8 写入 `%TEMP%\VisualSort\sort_<pid>.js` / `generator_<pid>.js`，通过 `ShellExecuteExW` 的 `edit` 动词调用系统外部编辑器（未注册时回退 `notepad.exe`），避免 `.js` 的 `open` 关联直接执行脚本。
+- 在“JS 排序”和“JS 生成器”标签页的标题行新增“外部编辑”按钮：将当前编辑区内容以 UTF-8 写入 `%TEMP%\VisualSort\sort_<pid>.js` / `generator_<pid>.js`。通过 `AssocQueryStringW` 检查 `.js` 的 `open` 关联：若用户已选择真实编辑器（如 VS Code / Notepad3 等非 `wscript.exe` / `cscript.exe`）则优先用 `open` 动词打开用户选择的编辑器；否则使用 `edit` 动词（系统记事本）并回退 `notepad.exe`，避免 `.js` 的脚本宿主关联直接执行脚本。
 - 通过 400 ms 定时轮询与窗口重新获得焦点检查临时文件变化；保存后自动读回编辑区（处理 UTF-8 BOM），排序脚本更新走 `MarkAlgorithmChanged` 不打断播放，生成器在自定义分布激活时自动重新生成数据。
 - 手动编辑脚本、导入文件或切换预设时取消对应槽位的同步；程序退出时停止定时器并尝试清理临时文件。
 

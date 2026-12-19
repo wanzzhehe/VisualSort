@@ -2,6 +2,7 @@
 #include "app/app_helpers.h"
 
 #include <algorithm>
+#include <cwctype>
 #include <exception>
 #include <iterator>
 #include <string>
@@ -10,6 +11,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <shlwapi.h>
 
 #include "common/text_file.h"
 #include "common/text_util.h"
@@ -366,10 +368,24 @@ void App::HandleExternalEdit() {
         if (sei.hProcess) CloseHandle(sei.hProcess);
         return true;
     };
-    // "edit" resolves to the configured editor (Notepad by default) instead of
-    // "open", which may execute .js via Windows Script Host. Fall back to
-    // Notepad explicitly if no edit verb is registered.
-    bool launched = launch(L"edit", path.c_str(), nullptr);
+    // Prefer the user's chosen/default app for .js when it is a real editor,
+    // but never use "open" when it resolves to Windows Script Host (which
+    // would execute the script). Otherwise use the "edit" verb (Notepad by
+    // default), then fall back to Notepad explicitly.
+    bool useOpenAssociation = false;
+    {
+        wchar_t assocExe[1024] = {0};
+        DWORD assocLen = static_cast<DWORD>(std::size(assocExe));
+        if (SUCCEEDED(AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, L".js", L"open",
+                                        assocExe, &assocLen))) {
+            std::wstring name = FileNameOf(assocExe);
+            for (wchar_t& ch : name) ch = static_cast<wchar_t>(std::towlower(ch));
+            useOpenAssociation = (name != L"wscript.exe" && name != L"cscript.exe");
+        }
+    }
+    bool launched = false;
+    if (useOpenAssociation) launched = launch(L"open", path.c_str(), nullptr);
+    if (!launched) launched = launch(L"edit", path.c_str(), nullptr);
     if (!launched) {
         const std::wstring quoted = L"\"" + path + L"\"";
         launched = launch(L"open", L"notepad.exe", quoted.c_str());

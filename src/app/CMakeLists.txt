@@ -19,8 +19,8 @@ target_link_libraries(visualsort_app PUBLIC
     visualsort_javascript
     visualsort_common
 )
-# Native file dialogs for importing / exporting external .js files.
-target_link_libraries(visualsort_app PRIVATE comdlg32)
+# Native file dialogs and shell association queries for external .js editing.
+target_link_libraries(visualsort_app PRIVATE comdlg32 shlwapi)
 if(VISUALSORT_ENABLE_TRACE)
     target_sources(visualsort_app PRIVATE frame_trace.cpp)
     target_compile_definitions(visualsort_app PUBLIC VISUALSORT_ENABLE_TRACE=1)
