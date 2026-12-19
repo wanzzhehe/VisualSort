@@ -1,0 +1,52 @@
+#pragma once
+
+#include "ui/core/gdi_utils.h"
+#include "ui/core/ui_types.h"
+
+namespace vs::ui {
+
+// Geometry snapshot passed to every UI component for one frame.
+// The controller (App) owns hit testing and fills this structure in Render().
+struct UiLayout {
+    Gdiplus::RectF stats[4];
+    Gdiplus::RectF chart;
+    Gdiplus::RectF playback;
+    Gdiplus::RectF sidebarA;
+    Gdiplus::RectF sidebarB;
+
+    Gdiplus::RectF btnStart;
+    Gdiplus::RectF btnStep;
+    Gdiplus::RectF btnSkip;
+    Gdiplus::RectF btnReset;
+    Gdiplus::RectF btnRegen;
+    Gdiplus::RectF barStyleRounded;
+    Gdiplus::RectF barStyleSquare;
+    Gdiplus::RectF btnSound;
+    Gdiplus::RectF volumePopup;
+    Gdiplus::RectF volumeTrack;
+    Gdiplus::RectF quickJsBadge;
+    Gdiplus::RectF btnFullRange;
+
+    Gdiplus::RectF sliderSizeTrack;
+    Gdiplus::RectF sliderSpeedTrack;
+
+    Gdiplus::RectF ddDist;
+    Gdiplus::RectF ddAlgo;
+    Gdiplus::RectF ddSortPreset;
+    Gdiplus::RectF ddGenPreset;
+    Gdiplus::RectF btnImport;
+    Gdiplus::RectF btnExport;
+    Gdiplus::RectF btnExternalEdit;
+    Gdiplus::RectF btnGenApply;
+
+    Gdiplus::RectF info;
+    Gdiplus::RectF editor;
+    Gdiplus::RectF api;
+
+    Gdiplus::RectF tabBuiltin;
+    Gdiplus::RectF tabJsSort;
+    Gdiplus::RectF tabJsGenerator;
+    Gdiplus::RectF fields[FieldCount];  // min, max, L, R, data size, playback speed
+};
+
+}  // namespace vs::ui

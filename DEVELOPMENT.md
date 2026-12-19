@@ -1,0 +1,191 @@
+# VisualSort 开发说明与开发记录
+
+本文件集中保存开发相关的变更记录、实现细节、性能优化、工程结构与验证信息；面向用户的功能与使用说明见 [README.md](README.md)。
+
+## 开发记录
+
+### 移除 JS 数据生成器数据 Trace
+- 已移除自定义 JS 生成器数据 Trace（`GeneratorTrace` 模块、界面“数据 Trace”开关及 `visualsort_generator_trace.csv` 输出），脚本调试统一使用 `Debug.Print(...)`。
+- 可选帧耗时 Trace（`frame_trace` 与 `visualsort_trace.csv`）保持不变。
+
+### 高密度柱状图与柱体显示
+- 当整数节距退化到 1 设备像素（例如 `N = 1000` 在 150% DPI，或绘图区像素宽度小于柱数）时，切换到覆盖整个绘图区宽度的密集布局：优先保证柱体显示、取消柱间空隙，相邻柱体共享边界；绘图区足够宽时每根柱宽为 1–2px 均匀铺满全宽，不足时以 1px 重叠列覆盖，避免左右 Padding 过宽。
+- 密集模式下非零柱体最小高度降为 1 设备像素，避免小数值被最小 3px 高度抬高成底部厚块；低密度仍保留原有整数柱宽 / 固定间隙布局。
+- 索引刻度、悬停命中与排序范围背景跟随同一套布局；密集模式下关闭圆角以保持 1px 级清晰度。
+
+### 标签切换与播放连续性
+- 在“内置算法 / JS 排序 / JS 生成器”之间切换、修改算法选择或排序脚本、导入/切换生成器脚本（当前数据分布不是自定义 JS 时）不再重播或重置当前数据与正在运行的动画。
+- 当前动画继续按已准备的算法步骤和数据分布播放；新的算法/脚本选择在下一次重新开始或点击重置后生效。数据分布、生成器内容、规模、数值范围或排序范围变化仍会重新生成数据并回到初始状态。
+
+### 外部编辑器编辑 JS 脚本
+- 在“JS 排序”和“JS 生成器”标签页的标题行新增“外部编辑”按钮：将当前编辑区内容以 UTF-8 写入 `%TEMP%\VisualSort\sort_<pid>.js` / `generator_<pid>.js`，通过 `ShellExecuteExW` 的 `edit` 动词调用系统外部编辑器（未注册时回退 `notepad.exe`），避免 `.js` 的 `open` 关联直接执行脚本。
+- 通过 400 ms 定时轮询与窗口重新获得焦点检查临时文件变化；保存后自动读回编辑区（处理 UTF-8 BOM），排序脚本更新走 `MarkAlgorithmChanged` 不打断播放，生成器在自定义分布激活时自动重新生成数据。
+- 手动编辑脚本、导入文件或切换预设时取消对应槽位的同步；程序退出时停止定时器并尝试清理临时文件。
+
+### JS 脚本 Debug.Print
+- 在 QuickJS 的排序与数据生成器两个运行上下文中注册全局 `Debug` 对象及 `Debug.Print(...)` 方法。
+- 参数按字符串转换并用空格拼接，输出到 `OutputDebugStringW`（前缀 `[VisualSort JS] `）并记录在运行结果的 `debugOutput` 中；不产生排序步骤、不影响统计计数，也不受排序步数上限影响（仍受脚本超时限制）。
+
+### 图表信息胶囊悬停稳定与自适应动画
+- 为图表标题区的元信息胶囊增加粘性命中区域（同时覆盖原圆点区域、上一帧与当前帧展开矩形），并在面板尺寸变化时重置命中缓存；修复窄窗口下展开算法信息后因其它胶囊收缩导致布局重排、鼠标落在展开矩形之外从而反复折叠 / 展开的震荡问题。
+- 信息胶囊宽度改为连续自适应：最小宽度为一个圆点胶囊（22px），任意中间宽度都按可用文本区域绘制部分文字并自动加省略号，文本区域不足省略号宽度时只保留圆点 / 空白胶囊，不再只能在完整文字与圆点之间跳变。
+- 增加胶囊展开 / 收起宽度动画：按帧循环以指数缓动平滑过渡当前宽度到目标宽度，动画期间持续由主循环调度重绘帧，完成后自动停止；窗口尺寸变化时重置动画与命中缓存。
+
+### 排序完成后的程序校验遍历
+- 算法步骤播放完成后不再直接以脚本标记作为最终结果，而是由程序对排序范围 `[L, R]` 生成排序副本并逐位置检查，得到独立的错误位置集合。
+- 移除 JS SortArray 的 `markSorted(i)` 方法（同时清理 JS 排序预设与外部示例中的调用），JS 脚本不能自行上报元素位置是否正确；`Recorder` 内部仍保留 MarkSorted 步骤用于内置算法过程提示，但不参与最终校验。
+- 校验阶段从左到右（低下标到高下标）按连续进度依次将柱体点亮为新的校验颜色（黄绿色），并在标题操作条显示校验进度；校验期间状态徽标显示“校验中”。
+- 遍历结束后，位置正确的元素保持校验颜色，位置错误的元素标红，状态徽标与操作条显示“校验失败”及错误元素数量；全部正确则显示“校验通过”。校验动画由帧循环驱动，`N = 1000` 时约 1.2 秒完成。
+- 校验遍历进度推进时，按最新校验到的元素值映射音高播放提示音（沿用音效开关与音量设置；每帧仅保留最新音符，避免高速校验时堆积）。
+
+### 紧凑步骤负载与最大规模 1000
+- 最大数据规模从 200 扩展到 1000，数据规模输入框支持 4 位输入。
+- `Step` 的下标 `i / j` 与数值 `value / value2` 改为 `uint16_t`（未使用下标用 `kNoStepIndex = 0xFFFF` 标记），结构体从 32 字节缩小到 24 字节；合法下标覆盖 0–999，记录数值限制在 0–65,535，并将默认步数上限提升到 1,200,000。
+- 内置算法、分布生成器、JS 排序 / 生成器与界面数值规则均同步支持 `N = 1000`。
+
+## 性能与稳定性优化
+
+在 1440×900 逻辑像素 @150% DPI（客户区 2160×1350 物理像素）的测试环境上，优化前单帧约 **70 ms**，经过以下优化后降至约 **13–16 ms**（按当前标签页不同）：
+
+- **背景缓存**：背景渐变与径向辉光只在尺寸 / DPI 变化时用 GDI+ 渲染到 32 位 DIB，每帧通过 `BitBlt` 复制；窗口实时拖动缩放期间先拉伸旧缓存，结束后再精确重建。
+- **卡片背景缓存**：`Panel` 将圆角渐变 + 阴影一次性绘制到 PARGB 位图，每帧用 `AlphaBlend` 合成；实时缩放期间退化为快速的 GDI 矩形填充，松手后重建圆角缓存。
+- **柱状图批处理与严格等宽等距**：柱体布局由两个整数设备像素常量决定——固定柱宽 `barPx` 与固定间隙 `gapPx`（`stepPx = barPx + gapPx` 为恒定节距），`n * barPx + (n-1) * gapPx` 的整组条纹在绘图区内居中。例如 `N = 200`、150% DPI 时固定为 4px 柱 + 2px 间隙，不再出现 1px/2px 间隙交替；高密度场景使用无间隙密集布局（见上文变更记录）。方角风格下柱体与顶部高光条共用同一贴合矩形；圆角风格下，柱体主体仍按颜色分组用 `Graphics::FillRectangles` 批量填充，顶部圆角 + 高光带则由按（柱宽、圆角半径、颜色）缓存的 PARGB 小贴图通过 `AlphaBlend` 合成，既保持圆角抗锯齿，也避免逐柱 GDI+ 路径绘制。网格线、基线、刻度线也改为设备像素上的填充矩形而非 GDI+ 画笔。
+- **避免大面积 Alpha / 路径填充**：排序范围背景在非全范围时使用不透明纯色矩形；信息面板与 API 面板改用无抗锯齿的平铺矩形 + 边框。
+- **编辑器与文本**：将相邻同色 token 合并为单次 `DrawString`；内置算法摘要的 `WrapText` 结果按算法 / 宽度 / 行数缓存。
+- **播放期间保留后备缓冲**：排序播放时只重绘真正变化的统计卡片、图表和播放控制条，背景、顶栏与右侧静态面板直接复用后备缓冲中上一帧的完整像素；任何会改变静态外壳的操作（点击、键盘、窗口缩放、焦点变化、光标闪烁、弹出浮层）都会先触发一次全量重绘，保证界面始终正确。播放帧耗时从约 13–16 ms 降到约 **8–9 ms**（`N = 200` 实测约 8.5–9.2 ms），为 60 fps 留出充足余量。
+- **音量浮层小区域合成（修复快速悬停卡顿）**：播放期间把音量浮层作为保留后备缓冲上的小型覆盖层，打开前先保存浮层覆盖区域的底层像素，更新/关闭时先恢复底层再按需重绘浮层；悬停进出、滚轮调节与拖动音量只重绘该小区域，不再触发整窗重绘。实测在 `N = 200` 播放中每 ~5 ms 音效按钮进出切换一次，平均帧间隔 **15.59 ms**、最大 **19.8 ms**、零帧超过 22 ms。
+- **长时间播放稳定性（偶发卡顿修复）**：用帧级 Trace 定位到长时播放偶发卡顿的两类来源：一是播放过程中鼠标移动会无条件置位 `fullRedrawPending_`，触发 14–20 ms 的整窗重绘，超过 16.7 ms 帧预算，鼠标一动就会掉帧；二是外部 CPU 负载、后台程序抢占或 Windows 节能节流会让渲染线程偶发被拖慢。修复方式：播放中鼠标移动只更新悬停坐标与命中，不再强制整窗重绘（动态图表 / 播放控制条随动画帧刷新，静态侧栏的悬停高亮延后到下一次全量重绘；音量弹层、下拉菜单、拖拽等浮层变化仍立即全量重绘）；同时将进程提升为 `ABOVE_NORMAL_PRIORITY_CLASS`、UI 线程设为 `THREAD_PRIORITY_HIGHEST`，并通过 `SetProcessInformation(ProcessPowerThrottling)` 关闭执行速度节流。验证：`N = 200` 冒泡排序连续播放 40 秒（含“完成一次 → 修改算法 → 再次播放”）无超过 24 ms 的帧；播放中注入 490 次跨越图表与侧栏的鼠标移动，平均帧间隔 **15.66 ms**、最大 **21.5 ms**、零掉帧。
+- **主循环驱动的帧调度（消除动画卡顿根因）**：动画不再依赖 `WM_TIMER`，而是由消息主循环调用 `App::PumpAnimation()` 按 15 ms 目标间隔推进并按需 `UpdateWindow()` 同步出帧。`SetTimer` 的短间隔会被系统向上取整到约 15.6 ms 的时钟节拍，偶尔错过一个节拍就会产生 31 ms 的掉帧；同时让 15 ms 帧间隔阈值与 15.6 ms 定时器节拍相撞，形成周期性跳帧，数据规模越大单帧越慢、越容易触发。改为帧驱动后，150% DPI 下 `N = 200` 播放 5 秒的实测结果为：圆角 / 方角平均帧间隔均约 **15.7 ms**，最大帧间隔约 **20.6 / 19.5 ms**，没有超过 24 ms 的掉帧；主循环在空闲时通过 `WaitMessage()` 阻塞，不额外占用 CPU。
+- **播放专项优化**：圆角柱体的全部高亮 / 已排序颜色贴图在布局建立时一次性预生成，避免新颜色首次出现时的瞬时构建卡顿；动画补步上限从 150 ms 收紧到 50 ms，系统偶发调度延迟后不会一次性跳过大量步骤；播放期间隐藏随数值变化的悬停提示，既避免误导也保证快速路径始终可用。
+- **统一精确排版**：`DrawTextInRect` 与 `DrawTextCentered` 使用 `GenericTypographic` 测量紧致文本盒后自行计算位置，修复了 GDI+ 内建对齐导致的“偏上 / 偏右”问题，并使按钮、标签、操作条文本真正居中。
+
+## 可选帧耗时 Trace（开发）
+
+构建时可开启帧耗时 Trace（默认 `OFF`，关闭时 Trace 宏全部为空操作）：
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVISUALSORT_ENABLE_TRACE=ON
+cmake --build build
+```
+
+开启后正常关闭窗口会在工作目录生成 `visualsort_trace.csv`，记录每帧的间隔、绘制 / 渲染 / BitBlt / 等待 / 动画推进耗时、线程周期数和 GDI 对象数。
+
+## 工程结构
+
+```
+VisualSort/
+├─ CMakeLists.txt                 顶层：include 两个 CMake 模块、add_subdirectory(src / tests)
+├─ cmake/
+│  ├─ QuickJS.cmake               QuickJS 集成（独立 CMake 文件，仅配置 quickjs target）
+│  └─ CompilerOptions.cmake       通过 target_compile_features/definitions/options 配置第一方 target
+├─ src/
+│  ├─ CMakeLists.txt              VisualSort 可执行文件
+│  ├─ main.cpp                    Win32 入口、窗口过程、DPI、拖放、双缓冲
+│  ├─ app/                        应用控制器（按职责拆分，均实现 App 的成员函数）
+│  │  ├─ app.h                    控制器声明与状态
+│  │  ├─ app.cpp                  构造 / 析构与核心访问
+│  │  ├─ app_layout.h/.cpp        组合式布局控制器 AppLayout：控件矩形、弹层几何与按钮 / 滑块命中测试
+│  │  ├─ field_editor.h/.cpp      组合式数值输入控制器 FieldEditor：字段文本、编辑缓冲与输入解析
+│  │  ├─ app_actions.cpp          数据生成、字段提交、脚本文件读写等动作实现
+│  │  ├─ app_commands.cpp         按钮 / 下拉动作注册表与命令分发
+│  │  ├─ action_registry.h        Action 基类、CallbackAction 与通用 ActionRegistry
+│  │  ├─ volume_control.h/.cpp    组合式音量控制器：浮层开关 / 拖拽 / 滚轮 / 小区域覆盖层缓存
+│  │  ├─ app_playback.cpp         步骤准备、动画推进与播放控制
+│  │  ├─ app_input.cpp            鼠标 / 键盘 / 焦点 / 定时器输入处理
+│  │  ├─ app_render.cpp           仅构建 UiModel / UiLayout 并调用 UI 组件树
+│  │  ├─ app_helpers.h/.cpp       拆分文件共享的小工具与错误行解析
+│  │  ├─ frame_trace.h/.cpp       可选帧耗时 Trace（宏封装，CMake 开关控制）
+│  │  └─ CMakeLists.txt
+│  ├─ common/                     文本编码转换与外部文件读写
+│  ├─ sorting/                    纯 C++ 排序核心：类型、Recorder、内置算法、算法档案
+│  ├─ data/                       内置数据分布生成器
+│  ├─ javascript/                 QuickJS 集成层：JS 排序运行器、JS 生成器运行器、预设
+│  ├─ audio/                      WinMM waveOut 音符合成器（支持音量）
+│  └─ ui/                         自绘 UI 组件树
+│     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、numeric_ranges、theme、gdi_utils
+│     ├─ widgets/                 通用控件：ButtonWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
+│     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
+│     ├─ overlays/                浮层：PopupMenu、Tooltip、VolumePopup
+│     ├─ editor/                  CodeEditor（继承 UiComponent）
+│     └─ CMakeLists.txt
+├─ third_party/quickjs/           QuickJS-ng 0.10.1（MIT）
+├─ examples/
+│  ├─ generators/from-file.js     外部生成器示例（readFile 读取同目录 numbers.txt）
+│  ├─ generators/numbers.txt      外部数据文件示例
+│  └─ sorts/cocktail.js           外部排序脚本示例（含 CompareValue 调用）
+├─ tests/
+│  ├─ CMakeLists.txt              唯一的 visualsort_tests 可执行文件 + 唯一 add_test
+│  ├─ support/                    test_harness.h（套件注册/断言）与 test_runner.cpp（唯一 main）
+│  ├─ sorting/                    test_recorder.cpp、test_builtin_algorithms.cpp
+│  ├─ data/                       test_distributions.cpp
+│  └─ scripting/                  test_js_sort.cpp、test_js_generator.cpp
+├─ resources/                     图标、DPI 清单、资源脚本
+├─ tools/                         图标生成与 UI 自动化辅助脚本（开发用）
+└─ docs/                          README 截图
+```
+
+### UI 分层与继承关系
+
+`App` 只负责状态、布局、输入与命中测试；绘制全部委托给 `src/ui` 下的组件。`App::Render` 每帧构建 `UiLayout`（逻辑坐标快照）与 `UiModel`（纯视图数据），通过 `UiRenderContext` 传给组件。
+
+```
+UiComponent（核心基类：bounds、SetBounds、Render(ctx)）
+├─ Panel（圆角卡片背景缓存 + AlphaBlend；子类只实现 RenderContent）
+│  ├─ ChartPanel            柱状图、图例、操作条、刻度
+│  ├─ PlaybackPanel         播放按钮、步数、速度滑块/输入框、进度线
+│  ├─ DataPanel             规模滑块/输入框、分布下拉、数值/范围字段
+│  ├─ ScriptPanel           内置算法档案 / JS 排序 / JS 生成器三个标签页
+│  └─ StatCardWidget        单张统计卡片（由 StatsPanel 复用 4 次）
+├─ BackgroundPanel          背景渐变与辉光（DIB 缓存 + BitBlt）
+├─ HeaderPanel              标题、状态徽标、音效开关
+├─ StatsPanel               4 张统计卡片的组合
+├─ CodeEditor               自绘代码编辑器（选区、撤销重做、语法着色、输入法字符）
+├─ PopupMenu                下拉弹出列表浮层
+├─ Tooltip                 柱状图悬停提示浮层
+├─ VolumePopup              悬停音效按钮时弹出的音量条浮层
+└─ Widgets（可复用绘制控件，重载 Render 并补充内容参数）
+   ├─ ButtonWidget          主按钮 / 次按钮 / 禁用 / 按下 / 悬停 / 图标
+   ├─ DropdownWidget        下拉触发框
+   ├─ SliderWidget          滑轨、渐变进度、滑块手柄
+   ├─ NumFieldWidget        可编辑数字框
+   └─ StatCardWidget（见上）
+```
+
+- `ui/core/` 只包含基础抽象与数据（`UiComponent`、`Panel`、`UiRenderContext`、`UiLayout`、`UiModel`、`ui_types`、`theme`、`gdi_utils`），不依赖 App 或排序实现。
+- 每个面板 / 浮层 / 控件在独立文件中实现，功能模块一目了然；`app/app_render.cpp` 仅剩视图模型组装与组件调用，`app.cpp` 原单体控制器已按布局 / 动作 / 播放 / 输入拆分为多个实现文件。
+- App 层按钮与下拉选择不再使用大 `switch`：`Action<Args...>` 抽象基类 + `CallbackAction` 回调实现 + 泛型 `ActionRegistry<Key, Args...>` 注册表；`app_commands.cpp` 在启动时注册所有按钮和下拉命令，`ActivateButton` / `ApplyDropdown` 只做注册表分发。数值范围规则（数值上下限、L/R 范围、数据规模与速度、滑块映射）统一收敛在 `ui/core/numeric_ranges.h`。
+- App 通过组合持有功能模块而非堆积状态：`VolumeControl` 封装音效浮层的全部状态（开关、拖拽、滚轮、几何、小区域 underlay 缓存与覆盖层绘制）；`AppLayout` 封装全部控件矩形、布局计算与几何命中测试；`FieldEditor` 封装 6 个数值字段的显示文本、编辑缓冲与输入解析；`AudioEngine` 负责音频输出，`ActionRegistry` 负责命令注册分发，`UiComponent` 树负责绘制；`App` 只做协调与转发。
+
+## CMake 组织
+
+- `CMakeLists.txt` 只负责工程定义、include `cmake/QuickJS.cmake` 与 `cmake/CompilerOptions.cmake`、调用 `visualsort_add_quickjs()` 并 `add_subdirectory(src / tests)`。
+- **QuickJS 集成全部位于 `cmake/QuickJS.cmake`**：源文件、include 路径、C11、宏与编译选项都通过 `target_include_directories / target_compile_features / target_compile_definitions / target_compile_options` 绑定到 `quickjs` target。
+- 所有第一方 target 通过 `cmake/CompilerOptions.cmake` 中的 `visualsort_configure_target()` 使用 `target_compile_features`、`target_compile_definitions`、`target_compile_options`、`target_link_options` 配置，不使用全局 `add_definitions`、`add_compile_options` 或 `CMAKE_CXX_FLAGS` 直接 `set`。
+- 每个模块目录自带 `CMakeLists.txt`：`common / sorting / data / javascript / ui / audio / app` 各自产生静态库，`VisualSort` 可执行文件位于构建根目录。
+- MinGW 构建的 `VisualSort` 使用 `-static -static-libgcc -static-libstdc++` 静态链接 C / C++ 运行库与 `libwinpthread`，避免在其它电脑上因缺少 `libwinpthread-1.dll` 或系统存在旧版 `libwinpthread-1.dll`（缺少 `clock_gettime64` 导入点）而无法启动；产物为单文件可执行程序。
+- **可选帧 Trace**：`src/app/frame_trace.h` 用宏封装 `Paint* / Frame* / Wait* / Idle / Flush` 钩子，默认全部展开为空操作，不污染业务逻辑也无运行时开销；`-DVISUALSORT_ENABLE_TRACE=ON` 时 CMake 才把 `frame_trace.cpp` 编入 `visualsort_app` 并定义 `VISUALSORT_ENABLE_TRACE=1`（同时传递给 `VisualSort` 主程序），正常关闭窗口后输出 `visualsort_trace.csv`。
+
+## 自测
+
+测试源码按模块放在不同目录，但**只有一个测试入口** `tests/support/test_runner.cpp` 和唯一的可执行文件 `build/tests/visualsort_tests.exe`：
+
+- 套件通过 `VSTEST_SUITE("名称", 函数)` 自注册；运行器按名称排序执行并汇总每个套件与全局结果。
+- 可直接运行全部套件，也可用命令行参数按套件名称子串过滤（例如 `visualsort_tests.exe scripting`）。
+- 运行方式：
+
+```powershell
+.\build\tests\visualsort_tests.exe
+ctest --test-dir build --output-on-failure
+```
+
+- 已验证环境：Windows 11，MSYS2 UCRT64 `g++ 16.2.0`、CMake 4.4.4、Ninja。CMake 同时包含 MSVC 编译选项，但未在本次环境中实际验证 MSVC 构建。
+
+| 套件 | 目录 | 检查数 | 覆盖内容 |
+| --- | --- | ---: | --- |
+| `sorting.recorder` | `tests/sorting/test_recorder.cpp` | 67 | Recorder 操作、`CompareValue` 步骤负载、范围局部下标映射、计数口径、越界与步数上限、`uint16_t` 紧凑 Step 与 65535 数值边界、程序校验错误位置检测 |
+| `sorting.builtin_algorithms` | `tests/sorting/test_builtin_algorithms.cpp` | 1528 | 8 种内置算法 × 多规模 / 多分布 / 子范围 / 单元素范围；回放一致性；计数排序口径；`N = 1000` 最大规模；步数上限 |
+| `data.distributions` | `tests/data/test_distributions.cpp` | 92 | 8 种内置分布（含 `N = 1000`）；确定性形状；单值域；规模裁剪；自定义分布守卫 |
+| `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 544 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print`、语法 / 运行时 / 步数 / 超时 |
+| `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 163 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print`、语法 / 运行时 / 超时错误 |
+| `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 82 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱布局 / 无间隙密集回退、播放速度 2–600 及滑块映射 |
+| **合计** |  | **2476** | 6 个套件全部通过（`PASS VisualSort tests: 2476 / 2476 checks passed in 6 suites`） |

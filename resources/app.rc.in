@@ -1,0 +1,4 @@
+#include <windows.h>
+
+1 ICON "@PROJECT_SOURCE_DIR@/resources/app.ico"
+1 24 "@PROJECT_SOURCE_DIR@/resources/app.manifest"

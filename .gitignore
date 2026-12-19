@@ -1,0 +1,6 @@
+build/
+.clice/
+out/
+*.user
+*.suo
+*.log
