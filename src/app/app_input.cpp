@@ -148,7 +148,7 @@ void App::OnMouseMove(float x, float y) {
     // panels (chart / playback controls), and a full redraw costs ~15-20 ms at
     // N = 200, which would drop a frame on every mouse move. Hover feedback in
     // the static sidebar simply catches up on the next full redraw instead.
-    const bool smoothPlayback = (state_ == PlayState::Playing);
+    const bool smoothPlayback = IsAnimationRunning();
     if (!smoothPlayback) fullRedrawPending_ = true;
     mouseX_ = x;
     mouseY_ = y;
@@ -229,7 +229,7 @@ void App::OnMouseMove(float x, float y) {
 }
 
 void App::OnMouseLeave() {
-    const bool smoothPlayback = (state_ == PlayState::Playing);
+    const bool smoothPlayback = IsAnimationRunning();
     const bool hadVolumePopup = volume_.CloseOnLeave();
     if (!smoothPlayback) fullRedrawPending_ = true;
     mouseInside_ = false;
@@ -361,7 +361,7 @@ void App::OnLButtonDown(float x, float y) {
 }
 
 void App::OnLButtonUp(float x, float y) {
-    const bool smoothPlayback = (state_ == PlayState::Playing);
+    const bool smoothPlayback = IsAnimationRunning();
     fullRedrawPending_ = true;
     mouseX_ = x;
     mouseY_ = y;

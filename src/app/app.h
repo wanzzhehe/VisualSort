@@ -142,6 +142,7 @@ private:
     CodeEditor& ActiveEditor();
     const CodeEditor& ActiveEditor() const;
     bool IsGeneratorErrorActive() const;
+    bool IsAnimationRunning() const { return state_ == PlayState::Playing || verifying_; }
     void RegenerateCurrent();
     bool GenerateDataFromConfig();
     void CommitFieldEdit();

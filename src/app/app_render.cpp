@@ -242,10 +242,10 @@ void App::Render(Graphics& g) {
         p.box = PopupRect(openDropdown_);
     }
 
-    // Hover tooltip is shown only while not playing (values change every step,
-    // and hiding it keeps the retained-backbuffer fast playback path available
-    // regardless of where the pointer rests).
-    if (mouseInside_ && state_ != PlayState::Playing && chartHover_ >= 0 &&
+    // Hover tooltip is shown only while no animation (playback / verification)
+    // is running: values/highlights change every frame and hiding it keeps the
+    // retained-backbuffer fast animation path available regardless of pointer position.
+    if (mouseInside_ && state_ != PlayState::Playing && !verifying_ && chartHover_ >= 0 &&
         openDropdown_ == DropdownId::None && chartHover_ < static_cast<int>(currentData_.size())) {
         const int idx = chartHover_;
         std::wstring text = L"a[" + std::to_wstring(idx) + L"] = " +
@@ -291,7 +291,7 @@ void App::Render(Graphics& g) {
     const bool animationFrame = animationFramePending_;
     animationFramePending_ = false;
     const bool fastPlaybackFrame =
-        state_ == PlayState::Playing && !fullRedrawPending_ &&
+        IsAnimationRunning() && !fullRedrawPending_ &&
         openDropdown_ == DropdownId::None &&
         (!fieldEditor_.IsEditing() || fieldEditor_.EditingField() == FieldSpeed) && !liveResizing_ &&
         !model.tooltip.visible && !model.popup.visible;
