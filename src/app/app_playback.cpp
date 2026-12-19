@@ -117,6 +117,7 @@ bool App::PrepareSteps() {
         result = RunJavaScriptSort(WideToUtf8(sortEditor_.Text()), initialData_, rangeL_, rangeR_,
                                    kDefaultMaxSteps, kJsTimeoutMs);
     }
+    AppendDebugOutput(result.debugOutput);
 
     if (!result.ok) {
         errorMessage_ = Utf8ToWide(result.error);

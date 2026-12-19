@@ -12,7 +12,7 @@ struct GeneratorResult {
     std::vector<int> data;
     std::string error;  // UTF-8, human readable
     bool timedOut = false;
-    std::vector<std::string> debugOutput;  // captured JS Debug.Print lines
+    std::string debugOutput;  // captured JS Debug.Print / Println stream
 };
 
 // Executes a user-supplied JavaScript data generator with QuickJS.

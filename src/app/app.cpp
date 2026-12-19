@@ -81,6 +81,36 @@ void App::Redraw() {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void App::AppendDebugOutput(const std::string& utf8) {
+    if (utf8.empty()) return;
+    debugText_ += Utf8ToWide(utf8);
+    constexpr std::size_t kMaxDebugChars = 200000;
+    if (debugText_.size() > kMaxDebugChars) {
+        debugText_.erase(0, debugText_.size() - kMaxDebugChars);
+    }
+    debugFollowTail_ = true;
+    debugScrollLines_ = 0;
+    if (debugPopupVisible_) {
+        fullRedrawPending_ = true;
+        Redraw();
+    }
+}
+
+int App::DebugTotalLineCount() const {
+    int lines = 1;
+    for (wchar_t ch : debugText_) {
+        if (ch == L'\n') ++lines;
+    }
+    return lines;
+}
+
+int App::DebugVisibleLineCount() const {
+    // Matches DebugPopup::Render: content top 56 + bottom padding 16 + inner 8*2,
+    // with 17 logical pixels per line.
+    const float textHeight = std::max(17.0f, layout_.debugPopup.Height - 56.0f - 16.0f - 16.0f);
+    return std::max(1, static_cast<int>(std::floor(textHeight / 17.0f)));
+}
+
 App::CodeEditor& App::ActiveEditor() {
     return activeTab_ == SideTab::JsGenerator ? genEditor_ : sortEditor_;
 }

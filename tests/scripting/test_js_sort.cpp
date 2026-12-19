@@ -227,18 +227,15 @@ void TestJsLanguageFeatures() {
     auto removedMarkSorted = RunJavaScriptSort("function sort(a) { a.markSorted(0); }", data, 0, 7);
     VSTEST_CHECK(!removedMarkSorted.ok);
 
-    // Debug.Print accepts any number of arguments, joins them with spaces and
-    // does not create sorting steps or change counters.
+    // Debug.Print does not add a newline; Debug.Println appends one. Both join
+    // arguments with spaces and do not create sorting steps or change counters.
     auto debugPrint = RunJavaScriptSort(
-        "function sort(a) { Debug.Print('hello', 42, a.length); Debug.Print(); }", data, 0, 7);
+        "function sort(a) { Debug.Print('a', a.length); Debug.Print('b'); Debug.Println('c'); "
+        "Debug.Println(); Debug.Print('d'); }", data, 0, 7);
     VSTEST_CHECK_MSG(debugPrint.ok, debugPrint.error);
     if (debugPrint.ok) {
         VSTEST_CHECK(debugPrint.steps.empty());
-        VSTEST_CHECK(debugPrint.debugOutput.size() == 2);
-        if (debugPrint.debugOutput.size() == 2) {
-            VSTEST_CHECK(debugPrint.debugOutput[0] == "hello 42 8");
-            VSTEST_CHECK(debugPrint.debugOutput[1].empty());
-        }
+        VSTEST_CHECK(debugPrint.debugOutput == "a 8bc\n\nd");
     }
 }
 

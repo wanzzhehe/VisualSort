@@ -85,15 +85,15 @@ void TestGeneratorValidation() {
 
     const std::string debugScript = R"JS(
         function generate(n, min, max) {
-          Debug.Print('gen', n, min, max);
+          Debug.Print('gen', n);
+          Debug.Println(min, max);
           return Array(n).fill(min);
         }
     )JS";
     const GeneratorResult debugResult = RunJavaScriptGenerator(debugScript, 8, 3, 9);
     VSTEST_CHECK_MSG(debugResult.ok, debugResult.error);
     if (debugResult.ok) {
-        VSTEST_CHECK(debugResult.debugOutput.size() == 1);
-        if (debugResult.debugOutput.size() == 1) VSTEST_CHECK(debugResult.debugOutput[0] == "gen 8 3 9");
+        VSTEST_CHECK(debugResult.debugOutput == "gen 83 9\n");
     }
 }
 

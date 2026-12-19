@@ -45,11 +45,16 @@ public:
     Gdiplus::RectF btnImport;
     Gdiplus::RectF btnExport;
     Gdiplus::RectF btnExternalEdit;
+    Gdiplus::RectF btnDebugPopup;
     Gdiplus::RectF btnGenApply;
 
     Gdiplus::RectF info;
     Gdiplus::RectF editor;
     Gdiplus::RectF api;
+
+    Gdiplus::RectF debugPopup;
+    Gdiplus::RectF debugClear;
+    Gdiplus::RectF debugClose;
 
     Gdiplus::RectF tabBuiltin;
     Gdiplus::RectF tabJsSort;

@@ -23,6 +23,7 @@
 #include "ui/core/ui_context.h"
 #include "ui/core/ui_layout.h"
 #include "ui/editor/code_editor.h"
+#include "ui/overlays/debug_popup.h"
 #include "ui/overlays/popup_menu.h"
 #include "ui/overlays/tooltip.h"
 #include "ui/panels/background_panel.h"
@@ -189,6 +190,11 @@ private:
     void NotifySortScriptEdited();
     void NotifyGeneratorScriptEdited();
 
+    // Debug.Print / Debug.Println output popup.
+    void AppendDebugOutput(const std::string& utf8);
+    int DebugTotalLineCount() const;
+    int DebugVisibleLineCount() const;
+
     void Redraw();
 
     // ---- State ------------------------------------------------------------
@@ -283,6 +289,12 @@ private:
     bool fullRedrawPending_ = true;
     bool animationFramePending_ = false;
 
+    // Debug output popup state.
+    bool debugPopupVisible_ = false;
+    std::wstring debugText_;
+    int debugScrollLines_ = 0;
+    bool debugFollowTail_ = true;
+
     // Services / composed controllers
     AudioEngine audio_;
     AppLayout layout_;
@@ -301,6 +313,7 @@ private:
     ui::ScriptPanel scriptPanel_;
     ui::PopupMenu popupMenu_;
     ui::Tooltip tooltip_;
+    ui::DebugPopup debugPopup_;
 };
 
 }  // namespace vs

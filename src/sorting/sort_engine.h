@@ -68,7 +68,7 @@ struct RunResult {
     std::string error;            // human-readable (UTF-8) failure description
     bool limitHit = false;
     bool timedOut = false;
-    std::vector<std::string> debugOutput;  // captured JS Debug.Print lines
+    std::string debugOutput;  // captured JS Debug.Print / Println stream
 };
 
 RunResult RunBuiltin(BuiltinAlgorithm algorithm, const std::vector<int>& initialData,

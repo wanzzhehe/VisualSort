@@ -63,6 +63,7 @@ bool App::GenerateDataFromConfig() {
         const GeneratorResult result = RunJavaScriptGenerator(
             WideToUtf8(genEditor_.Text()), cfg_.size, cfg_.valueMin, cfg_.valueMax, generatorBaseDir_,
             kGeneratorTimeoutMs);
+        AppendDebugOutput(result.debugOutput);
         if (!result.ok) {
             generatorError_ = Utf8ToWide(result.error);
             genEditor_.SetErrorLine(ParseErrorLineFromMessage(result.error));

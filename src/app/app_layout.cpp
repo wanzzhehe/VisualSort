@@ -159,14 +159,17 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
     btnImport = RectF();
     btnExport = RectF();
     btnExternalEdit = RectF();
+    btnDebugPopup = RectF();
     btnGenApply = RectF();
     if (activeTab == SideTab::JsSort) {
         btnExternalEdit = RectF(bx + bw - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
+        btnDebugPopup = RectF(btnExternalEdit.X - 6.0f - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnExport = RectF(bx + bw - 52.0f, ddY, 52.0f, 34.0f);
         btnImport = RectF(btnExport.X - 6.0f - 52.0f, ddY, 52.0f, 34.0f);
         ddSortPreset = RectF(bx, ddY, btnImport.X - 6.0f - bx, 34.0f);
     } else if (activeTab == SideTab::JsGenerator) {
         btnExternalEdit = RectF(bx + bw - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
+        btnDebugPopup = RectF(btnExternalEdit.X - 6.0f - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnGenApply = RectF(bx + bw - 48.0f, ddY, 48.0f, 34.0f);
         btnExport = RectF(btnGenApply.X - 6.0f - 48.0f, ddY, 48.0f, 34.0f);
         btnImport = RectF(btnExport.X - 6.0f - 48.0f, ddY, 48.0f, 34.0f);
@@ -180,6 +183,13 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
     api = RectF(bx, sidebarB.GetBottom() - 16.0f - 84.0f, bw, 84.0f);
     const float editorH = std::max(56.0f, api.Y - 10.0f - editorY);
     editor = RectF(bx, editorY, bw, editorH);
+
+    // Floating debug output popup window (opened from the JS tab button), centred over the app.
+    const float debugW = std::clamp(W * 0.52f, 500.0f, 720.0f);
+    const float debugH = std::clamp(H * 0.50f, 280.0f, 460.0f);
+    debugPopup = RectF((W - debugW) * 0.5f, (H - debugH) * 0.5f, debugW, debugH);
+    debugClose = RectF(debugPopup.GetRight() - 16.0f - 72.0f, debugPopup.Y + 12.0f, 72.0f, 28.0f);
+    debugClear = RectF(debugClose.X - 8.0f - 64.0f, debugPopup.Y + 12.0f, 64.0f, 28.0f);
 }
 
 
@@ -333,6 +343,7 @@ ui::ButtonId AppLayout::HitButton(float x, float y, ui::SideTab activeTab, const
             if (btnGenApply.Contains(x, y)) return ui::ButtonId::ApplyGenerator;
         }
         if (btnExternalEdit.Contains(x, y)) return ui::ButtonId::ExternalEdit;
+        if (btnDebugPopup.Contains(x, y)) return ui::ButtonId::DebugOpen;
         if (btnImport.Contains(x, y)) return ui::ButtonId::ImportScript;
         if (btnExport.Contains(x, y)) return ui::ButtonId::ExportScript;
         if (editor.Contains(x, y)) return ui::ButtonId::Editor;
@@ -362,6 +373,11 @@ int App::PopupItemAt(float x, float y) const {
 }
 
 App::ButtonId App::HitButton(float x, float y) const {
+    if (debugPopupVisible_ && layout_.debugPopup.Contains(x, y)) {
+        if (layout_.debugClose.Contains(x, y)) return ButtonId::DebugClose;
+        if (layout_.debugClear.Contains(x, y)) return ButtonId::DebugClear;
+        return ButtonId::None;
+    }
     if (openDropdown_ != DropdownId::None) return ButtonId::None;
     return layout_.HitButton(x, y, activeTab_, volume_);
 }

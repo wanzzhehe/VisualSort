@@ -20,13 +20,19 @@ struct JsRunContext {
     int timeoutMs = 0;
     bool limitHit = false;
     bool timedOut = false;
-    std::vector<std::string>* debugOutput = nullptr;
+    std::string* debugOutput = nullptr;
 };
 
 JSValue JsDebugPrint(JSContext* ctx, JSValueConst /*thisVal*/, int argc, JSValueConst* argv) {
     auto* rc = static_cast<JsRunContext*>(JS_GetContextOpaque(ctx));
     if (!rc || !rc->debugOutput) return JS_UNDEFINED;
-    return JsDebugPrintTo(ctx, argc, argv, *rc->debugOutput);
+    return JsDebugPrintTo(ctx, argc, argv, false, *rc->debugOutput);
+}
+
+JSValue JsDebugPrintln(JSContext* ctx, JSValueConst /*thisVal*/, int argc, JSValueConst* argv) {
+    auto* rc = static_cast<JsRunContext*>(JS_GetContextOpaque(ctx));
+    if (!rc || !rc->debugOutput) return JS_UNDEFINED;
+    return JsDebugPrintTo(ctx, argc, argv, true, *rc->debugOutput);
 }
 
 int JsInterruptHandler(JSRuntime* /*rt*/, void* opaque) {
@@ -263,7 +269,7 @@ RunResult RunJavaScriptSort(const std::string& utf8Source, const std::vector<int
     bool limitHit = false;
     bool timedOut = false;
     std::string error;
-    std::vector<std::string> debugOutput;
+    std::string debugOutput;
 
     try {
         Recorder recorder(data, rangeL, rangeR, steps, maxSteps);
@@ -275,7 +281,7 @@ RunResult RunJavaScriptSort(const std::string& utf8Source, const std::vector<int
         runCtx.debugOutput = &debugOutput;
         JS_SetContextOpaque(ctx, &runCtx);
         JS_SetInterruptHandler(rt, JsInterruptHandler, &runCtx);
-        InstallJsDebug(ctx, JsDebugPrint);
+        InstallJsDebug(ctx, JsDebugPrint, JsDebugPrintln);
 
         JSClassID classId = 0;
         JS_NewClassID(rt, &classId);

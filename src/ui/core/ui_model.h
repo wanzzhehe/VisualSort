@@ -110,6 +110,13 @@ struct TooltipModel {
     std::wstring text;
 };
 
+struct DebugModel {
+    bool visible = false;
+    const std::wstring* text = nullptr;
+    int scrollLines = 0;
+    bool followTail = true;
+};
+
 struct UiModel {
     HeaderModel header;
     StatsModel stats;
@@ -120,6 +127,7 @@ struct UiModel {
     VolumeModel volume;
     PopupModel popup;
     TooltipModel tooltip;
+    DebugModel debug;
 };
 
 }  // namespace vs::ui

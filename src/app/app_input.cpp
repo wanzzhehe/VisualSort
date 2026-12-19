@@ -1,6 +1,7 @@
 #include "app/app.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -249,6 +250,20 @@ void App::OnLButtonDown(float x, float y) {
     mouseY_ = y;
     mouseInside_ = true;
 
+    if (debugPopupVisible_ && layout_.debugPopup.Contains(x, y)) {
+        ButtonId id = ButtonId::None;
+        if (layout_.debugClose.Contains(x, y)) id = ButtonId::DebugClose;
+        else if (layout_.debugClear.Contains(x, y)) id = ButtonId::DebugClear;
+        if (id != ButtonId::None) {
+            pressedButton_ = id;
+            SetCapture(hwnd_);
+        } else {
+            pressedButton_ = ButtonId::None;
+        }
+        Redraw();
+        return;
+    }
+
     if (openDropdown_ != DropdownId::None) {
         const DropdownId id = openDropdown_;
         const int index = PopupItemAt(x, y);
@@ -384,6 +399,18 @@ void App::OnLButtonUp(float x, float y) {
 }
 
 void App::OnMouseWheel(float x, float y, int delta, bool shift) {
+    if (debugPopupVisible_ && layout_.debugPopup.Contains(x, y)) {
+        const int maxScroll = std::max(0, DebugTotalLineCount() - DebugVisibleLineCount());
+        const int current = debugFollowTail_ ? maxScroll : std::clamp(debugScrollLines_, 0, maxScroll);
+        const int notches = std::max(1, std::abs(delta) / 120);
+        const int step = (delta > 0 ? -3 : 3) * notches;
+        const int next = std::clamp(current + step, 0, maxScroll);
+        debugScrollLines_ = next;
+        debugFollowTail_ = (next >= maxScroll);
+        fullRedrawPending_ = true;
+        Redraw();
+        return;
+    }
     if (openDropdown_ != DropdownId::None) {
         fullRedrawPending_ = true;
         return;

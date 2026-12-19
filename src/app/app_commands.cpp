@@ -58,6 +58,25 @@ void App::RegisterButtonActions() {
     bind(ButtonId::ImportScript, [this] { HandleImportDialog(); });
     bind(ButtonId::ExportScript, [this] { HandleExportDialog(); });
     bind(ButtonId::ExternalEdit, [this] { HandleExternalEdit(); });
+    bind(ButtonId::DebugOpen, [this] {
+        debugPopupVisible_ = true;
+        debugFollowTail_ = true;
+        debugScrollLines_ = 0;
+        fullRedrawPending_ = true;
+        Redraw();
+    });
+    bind(ButtonId::DebugClose, [this] {
+        debugPopupVisible_ = false;
+        fullRedrawPending_ = true;
+        Redraw();
+    });
+    bind(ButtonId::DebugClear, [this] {
+        debugText_.clear();
+        debugScrollLines_ = 0;
+        debugFollowTail_ = true;
+        fullRedrawPending_ = true;
+        Redraw();
+    });
     bind(ButtonId::ApplyGenerator, [this] {
         fileIoError_.clear();
         cfg_.distribution = Distribution::CustomJavaScript;

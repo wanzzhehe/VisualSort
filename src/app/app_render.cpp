@@ -72,10 +72,14 @@ void App::Render(Graphics& g) {
     layout.btnImport = layout_.btnImport;
     layout.btnExport = layout_.btnExport;
     layout.btnExternalEdit = layout_.btnExternalEdit;
+    layout.btnDebugPopup = layout_.btnDebugPopup;
     layout.btnGenApply = layout_.btnGenApply;
     layout.info = layout_.info;
     layout.editor = layout_.editor;
     layout.api = layout_.api;
+    layout.debugPopup = layout_.debugPopup;
+    layout.debugClear = layout_.debugClear;
+    layout.debugClose = layout_.debugClose;
     layout.tabBuiltin = layout_.tabBuiltin;
     layout.tabJsSort = layout_.tabJsSort;
     layout.tabJsGenerator = layout_.tabJsGenerator;
@@ -219,6 +223,11 @@ void App::Render(Graphics& g) {
     model.volume.volume = audio_.Volume();
     model.volume.dragging = volume_.Dragging();
 
+    model.debug.visible = debugPopupVisible_;
+    model.debug.text = &debugText_;
+    model.debug.scrollLines = debugScrollLines_;
+    model.debug.followTail = debugFollowTail_;
+
     std::vector<std::wstring> popupItems;
     if (openDropdown_ != DropdownId::None) {
         const int count = DropdownCount(openDropdown_);
@@ -301,6 +310,10 @@ void App::Render(Graphics& g) {
             playbackPanel_.Render(ctx);
         }
         volume_.UpdateOverlay(g, ctx);
+        if (debugPopupVisible_) {
+            debugPopup_.SetBounds(layout.debugPopup);
+            debugPopup_.Render(ctx);
+        }
         return;
     }
 
@@ -328,6 +341,10 @@ void App::Render(Graphics& g) {
     volume_.InvalidateOverlay();
     volume_.UpdateOverlay(g, ctx);
     if (model.popup.visible) popupMenu_.Render(ctx);
+    if (debugPopupVisible_) {
+        debugPopup_.SetBounds(layout.debugPopup);
+        debugPopup_.Render(ctx);
+    }
 }
 
 }  // namespace vs

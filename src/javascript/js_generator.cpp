@@ -20,13 +20,19 @@ struct JsGenContext {
     std::chrono::steady_clock::time_point deadline;
     int timeoutMs = 0;
     bool timedOut = false;
-    std::vector<std::string>* debugOutput = nullptr;
+    std::string* debugOutput = nullptr;
 };
 
 JSValue JsDebugPrint(JSContext* ctx, JSValueConst /*thisVal*/, int argc, JSValueConst* argv) {
     auto* rc = static_cast<JsGenContext*>(JS_GetContextOpaque(ctx));
     if (!rc || !rc->debugOutput) return JS_UNDEFINED;
-    return JsDebugPrintTo(ctx, argc, argv, *rc->debugOutput);
+    return JsDebugPrintTo(ctx, argc, argv, false, *rc->debugOutput);
+}
+
+JSValue JsDebugPrintln(JSContext* ctx, JSValueConst /*thisVal*/, int argc, JSValueConst* argv) {
+    auto* rc = static_cast<JsGenContext*>(JS_GetContextOpaque(ctx));
+    if (!rc || !rc->debugOutput) return JS_UNDEFINED;
+    return JsDebugPrintTo(ctx, argc, argv, true, *rc->debugOutput);
 }
 
 int GenInterruptHandler(JSRuntime* /*rt*/, void* opaque) {
@@ -139,7 +145,7 @@ GeneratorResult RunJavaScriptGenerator(const std::string& utf8Source, int count,
     bool timedOut = false;
     std::string error;
     std::vector<int> data;
-    std::vector<std::string> debugOutput;
+    std::string debugOutput;
 
     try {
         JsGenContext runCtx;
@@ -149,7 +155,7 @@ GeneratorResult RunJavaScriptGenerator(const std::string& utf8Source, int count,
         runCtx.debugOutput = &debugOutput;
         JS_SetContextOpaque(ctx, &runCtx);
         JS_SetInterruptHandler(rt, GenInterruptHandler, &runCtx);
-        InstallJsDebug(ctx, JsDebugPrint);
+        InstallJsDebug(ctx, JsDebugPrint, JsDebugPrintln);
 
         // Host helper: readFile(path)
         JSValue global = JS_GetGlobalObject(ctx);

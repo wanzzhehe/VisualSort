@@ -15,6 +15,7 @@ enum class ButtonId {
     TabBuiltin, TabJsSort, TabJsGenerator,
     DropdownDist, DropdownAlgo, DropdownSortPreset, DropdownGenPreset,
     ImportScript, ExportScript, ExternalEdit, ApplyGenerator,
+    DebugOpen, DebugClose, DebugClear,
     FieldMin, FieldMax, FieldL, FieldR, FieldSize, FieldSpeed, Editor
 };
 

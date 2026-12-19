@@ -231,6 +231,9 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         ButtonWidget externalButton;
         externalButton.SetBounds(layout.btnExternalEdit);
         externalButton.Render(ctx, ButtonId::ExternalEdit, L"外部编辑", false, true, Icon::None);
+        ButtonWidget debugButton;
+        debugButton.SetBounds(layout.btnDebugPopup);
+        debugButton.Render(ctx, ButtonId::DebugOpen, L"调试输出", false, true, Icon::None);
 
         if (script.sortEditor) script.sortEditor->Render(ctx);
 
@@ -261,13 +264,16 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         } else {
             modeText = L"未启用 · 点击“生成”启用";
         }
-        DrawTextInRect(g, modeText, fonts.tiny, RectF(bx, labelY, bw - 86.0f, 16.0f), modeColor,
+        DrawTextInRect(g, modeText, fonts.tiny, RectF(bx, labelY, bw - 168.0f, 16.0f), modeColor,
                        StringAlignmentFar, StringAlignmentCenter, true);
     }
     {
         ButtonWidget externalButton;
         externalButton.SetBounds(layout.btnExternalEdit);
         externalButton.Render(ctx, ButtonId::ExternalEdit, L"外部编辑", false, true, Icon::None);
+        ButtonWidget debugButton;
+        debugButton.SetBounds(layout.btnDebugPopup);
+        debugButton.Render(ctx, ButtonId::DebugOpen, L"调试输出", false, true, Icon::None);
     }
     DropdownWidget genDropdown;
     genDropdown.SetBounds(layout.ddGenPreset);
