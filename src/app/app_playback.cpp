@@ -310,17 +310,20 @@ App::AnimPumpResult App::PumpAnimation() {
             stepAccum_ -= static_cast<double>(count);
             for (int k = 0; k < count && stepIndex_ < steps_.size(); ++k) {
                 const Step& next = steps_[stepIndex_];
-                ApplyStepForPlayback(next, now);
-                appliedAny = true;
                 if (next.type == StepType::DebugPause) {
                     // Unconditionally pause at the Debug.Pause() marker, even if
-                    // this frame had more steps queued.
+                    // this frame had more steps queued. Skip the marker itself
+                    // and keep the previous step's highlight / operation text,
+                    // matching the paused single-step state.
+                    ++stepIndex_;
                     state_ = PlayState::Paused;
                     stepAccum_ = 0.0;
                     audio_.ClearPending();
                     pausedByDebug = true;
                     break;
                 }
+                ApplyStepForPlayback(next, now);
+                appliedAny = true;
             }
             if (appliedAny) TriggerStepAudio(activeStep_);
             if (appliedAny && !pausedByDebug && stepIndex_ >= steps_.size()) {
@@ -459,14 +462,21 @@ void App::HandleStep() {
     if (stepIndex_ >= steps_.size()) return;
 
     const auto now = std::chrono::steady_clock::now();
-    const Step nextStep = steps_[stepIndex_];
     state_ = PlayState::Paused;
     stepAccum_ = 0.0;
+    if (steps_[stepIndex_].type == StepType::DebugPause) {
+        // Skip the pause marker while preserving the previous operation's
+        // highlight / description; stay paused.
+        ++stepIndex_;
+        audio_.ClearPending();
+        Redraw();
+        return;
+    }
+    const Step nextStep = steps_[stepIndex_];
     ApplyStepForPlayback(nextStep, now);
     TriggerStepAudio(activeStep_);
-    if (nextStep.type != StepType::DebugPause && stepIndex_ >= steps_.size()) {
-        FinishPlayback();
-    }
+    // Stepping the final operation stays paused; pressing Continue (or Step
+    // again) is required to enter the result verification phase.
     Redraw();
 }
 

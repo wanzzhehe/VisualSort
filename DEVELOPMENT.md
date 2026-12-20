@@ -31,7 +31,8 @@
 - 在 QuickJS 的排序与数据生成器两个运行上下文中注册全局 `Debug` 对象及 `Debug.Print(...)`、`Debug.Println(...)`、`Debug.Pause()` 方法。
 - 参数按字符串转换并用空格拼接；`Debug.Print` 不附加换行，`Debug.Println` 追加 `\n`。输出到 `OutputDebugStringW`（前缀 `[VisualSort JS] `），并以原始文本流记录在运行结果的 `debugOutput` 字符串中；不产生排序步骤、不影响统计计数。
 - 排序脚本的 `Debug.Pause()` 通过 `Recorder::debugPause()` 在步骤序列中按调用顺序插入 `StepType::DebugPause` 标记（无统计计数、受最大步数上限约束）；数据生成器运行时的 `Debug.Pause()` 为空操作。
-- 播放回放遇到 `StepType::DebugPause` 时在 `App::PumpAnimation()` 中立刻将状态设为 `Paused`、清空待播放音频并中断当前帧剩余步骤；操作条显示“调试暂停 · 点击‘继续’或‘单步’恢复播放”。点击继续 / 单步从后续步骤恢复；若暂停标记位于末尾，继续时会进入校验流程；“直接完成”跳过暂停标记直接完成。
+- 播放回放遇到 `StepType::DebugPause` 时在 `App::PumpAnimation()` 中直接跳过该标记并立刻将状态设为 `Paused`、清空待播放音频、中断当前帧剩余步骤，不覆盖上一步的 `activeStep_` / `activeOpText_` / 高亮动画，保持与单步暂停相同的上一步操作展示；单步执行遇到暂停标记同样只跳过标记并保持暂停。点击继续 / 单步从后续步骤恢复；若暂停标记位于末尾，继续时会进入校验流程；“直接完成”跳过暂停标记直接完成。
+- `App::HandleStep()` 单步应用完序列最后一个操作后不再调用 `FinishPlayback()`，而是保持 `Paused` 与最后一步高亮；再次点击继续或单步时才进入校验流程。
 - 新增 GDI+ 自绘的“调试输出”浮层弹窗（`ui/overlays/debug_popup.*`）：不自动弹出，通过 JS 标签页标题行新增的“调试输出”按钮打开；弹窗显示已收集的输出并保留 `Print` 的无换行拼接语义，弹窗打开期间新输出实时刷新；支持清空、关闭与滚轮滚动，输出过长时最多保留最近 200,000 个字符；播放期间也会在快速帧路径中绘制浮层。
 
 ### 图表信息胶囊悬停稳定与自适应动画
