@@ -62,7 +62,7 @@ bool App::GenerateDataFromConfig() {
     if (cfg_.distribution == Distribution::CustomJavaScript) {
         const GeneratorResult result = RunJavaScriptGenerator(
             WideToUtf8(genEditor_.Text()), cfg_.size, cfg_.valueMin, cfg_.valueMax, generatorBaseDir_,
-            kGeneratorTimeoutMs);
+            scriptTimeoutMs_);
         AppendDebugOutput(result.debugOutput);
         if (!result.ok) {
             generatorError_ = Utf8ToWide(result.error);
@@ -126,6 +126,18 @@ void App::CommitFieldEdit() {
         }
         if (field == FieldSpeed) {
             ApplySpeedValue(ui::numeric::ClampSpeed(value));
+            return;
+        }
+        if (field == FieldMaxSteps) {
+            scriptMaxSteps_ = ui::numeric::ClampScriptMaxSteps(value);
+            SyncFieldTexts();
+            Redraw();
+            return;
+        }
+        if (field == FieldTimeout) {
+            scriptTimeoutMs_ = ui::numeric::ClampScriptTimeoutMs(value);
+            SyncFieldTexts();
+            Redraw();
             return;
         }
     }

@@ -16,7 +16,7 @@ enum class ButtonId {
     DropdownDist, DropdownAlgo, DropdownSortPreset, DropdownGenPreset,
     ImportScript, ExportScript, ExternalEdit, ApplyGenerator,
     DebugOpen, DebugClose, DebugClear,
-    FieldMin, FieldMax, FieldL, FieldR, FieldSize, FieldSpeed, Editor
+    FieldMin, FieldMax, FieldL, FieldR, FieldSize, FieldSpeed, FieldMaxSteps, FieldTimeout, Editor
 };
 
 enum FieldSlot {
@@ -26,7 +26,9 @@ enum FieldSlot {
     FieldR = 3,
     FieldSize = 4,
     FieldSpeed = 5,
-    FieldCount = 6
+    FieldMaxSteps = 6,
+    FieldTimeout = 7,
+    FieldCount = 8
 };
 
 }  // namespace vs::ui

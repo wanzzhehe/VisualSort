@@ -186,6 +186,23 @@ void TestChartLayoutForMaxSize() {
     VSTEST_CHECK(sd.IndexAtLogicalX(sd.CenterLogical(500)) < 1000);
 }
 
+void TestScriptLimitsRange() {
+    VSTEST_SECTION("Script max steps and timeout clamp to configured ranges");
+    VSTEST_CHECK(ClampScriptMaxSteps(-5) == kMinScriptMaxSteps);
+    VSTEST_CHECK(ClampScriptMaxSteps(0) == kMinScriptMaxSteps);
+    VSTEST_CHECK(ClampScriptMaxSteps(kMinScriptMaxSteps) == kMinScriptMaxSteps);
+    VSTEST_CHECK(ClampScriptMaxSteps(1200000) == 1200000);
+    VSTEST_CHECK(ClampScriptMaxSteps(kMaxScriptMaxSteps) == kMaxScriptMaxSteps);
+    VSTEST_CHECK(ClampScriptMaxSteps(kMaxScriptMaxSteps + 1) == kMaxScriptMaxSteps);
+
+    VSTEST_CHECK(ClampScriptTimeoutMs(-10) == kMinScriptTimeoutMs);
+    VSTEST_CHECK(ClampScriptTimeoutMs(0) == kMinScriptTimeoutMs);
+    VSTEST_CHECK(ClampScriptTimeoutMs(kMinScriptTimeoutMs) == kMinScriptTimeoutMs);
+    VSTEST_CHECK(ClampScriptTimeoutMs(3000) == 3000);
+    VSTEST_CHECK(ClampScriptTimeoutMs(kMaxScriptTimeoutMs) == kMaxScriptTimeoutMs);
+    VSTEST_CHECK(ClampScriptTimeoutMs(kMaxScriptTimeoutMs + 1) == kMaxScriptTimeoutMs);
+}
+
 void TestSpeedRange() {
     VSTEST_SECTION("Playback speed clamps to [2, 600] and maps from slider");
     VSTEST_CHECK(ClampSpeed(-10) == kMinSpeed);
@@ -225,5 +242,6 @@ VSTEST_SUITE("ui.numeric_ranges", RunUiNumericRangesSuite) {
     TestIndexRangeFields();
     TestSizeAndRangeResize();
     TestChartLayoutForMaxSize();
+    TestScriptLimitsRange();
     TestSpeedRange();
 }

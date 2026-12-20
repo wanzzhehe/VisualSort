@@ -95,6 +95,8 @@ private:
         FieldR = ui::FieldR,
         FieldSize = ui::FieldSize,
         FieldSpeed = ui::FieldSpeed,
+        FieldMaxSteps = ui::FieldMaxSteps,
+        FieldTimeout = ui::FieldTimeout,
         FieldCount = ui::FieldCount
     };
 
@@ -257,6 +259,8 @@ private:
     std::wstring statusDetail_;
     std::wstring errorMessage_;
     bool finalSorted_ = false;
+    int scriptMaxSteps_ = static_cast<int>(kDefaultMaxSteps);
+    int scriptTimeoutMs_ = kJsTimeoutMs;
     double speedSps_ = 90.0;
     double stepAccum_ = 0.0;
     std::chrono::steady_clock::time_point lastTick_{};

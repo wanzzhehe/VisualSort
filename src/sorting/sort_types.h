@@ -11,6 +11,10 @@ constexpr int kMinValue = 1;
 constexpr int kMaxValue = 999;
 constexpr std::size_t kDefaultMaxSteps = 1200000;
 constexpr int kJsTimeoutMs = 3000;
+constexpr int kMinScriptMaxSteps = 100;
+constexpr int kMaxScriptMaxSteps = 10000000;
+constexpr int kMinScriptTimeoutMs = 100;
+constexpr int kMaxScriptTimeoutMs = 600000;
 
 enum class Distribution : int {
     Random = 0,

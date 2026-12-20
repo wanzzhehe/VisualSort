@@ -29,6 +29,14 @@ inline int ClampSpeed(int speed) {
     return std::clamp(speed, kMinSpeed, kMaxSpeed);
 }
 
+inline int ClampScriptMaxSteps(int steps) {
+    return std::clamp(steps, kMinScriptMaxSteps, kMaxScriptMaxSteps);
+}
+
+inline int ClampScriptTimeoutMs(int timeoutMs) {
+    return std::clamp(timeoutMs, kMinScriptTimeoutMs, kMaxScriptTimeoutMs);
+}
+
 // Editing the min/max value field clamps the input into [kMinValue, kMaxValue]
 // and keeps valueMin <= valueMax by moving the opposite bound when needed.
 inline void ApplyValueField(bool editingMin, int input, int& valueMin, int& valueMax) {

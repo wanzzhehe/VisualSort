@@ -17,6 +17,8 @@ using ui::FieldMin;
 using ui::FieldR;
 using ui::FieldSize;
 using ui::FieldSpeed;
+using ui::FieldMaxSteps;
+using ui::FieldTimeout;
 using ui::SideTab;
 
 void App::OnResize(int physicalWidth, int physicalHeight, float dpiScale) {
@@ -36,6 +38,8 @@ void App::SyncFieldTexts() {
     fieldEditor_.SetText(FieldR, std::to_wstring(rangeR_));
     fieldEditor_.SetText(FieldSize, std::to_wstring(cfg_.size));
     fieldEditor_.SetText(FieldSpeed, std::to_wstring(static_cast<int>(std::lround(speedSps_))));
+    fieldEditor_.SetText(FieldMaxSteps, std::to_wstring(scriptMaxSteps_));
+    fieldEditor_.SetText(FieldTimeout, std::to_wstring(scriptTimeoutMs_));
 }
 
 void App::ClampRangesToSize() {
@@ -158,16 +162,26 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
     ddGenPreset = RectF(bx, ddY, bw - 162.0f, 34.0f);
     btnImport = RectF();
     btnExport = RectF();
+    const float settingsY = ddY + 34.0f + 8.0f;
+    fields[FieldMaxSteps] = RectF();
+    fields[FieldTimeout] = RectF();
     btnExternalEdit = RectF();
     btnDebugPopup = RectF();
     btnGenApply = RectF();
+    auto layoutScriptLimits = [&]() {
+        fields[FieldMaxSteps] = RectF(bx + 56.0f, settingsY, 76.0f, 26.0f);
+        const float label2X = fields[FieldMaxSteps].GetRight() + 12.0f;
+        fields[FieldTimeout] = RectF(label2X + 72.0f, settingsY, 64.0f, 26.0f);
+    };
     if (activeTab == SideTab::JsSort) {
+        layoutScriptLimits();
         btnExternalEdit = RectF(bx + bw - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnDebugPopup = RectF(btnExternalEdit.X - 6.0f - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnExport = RectF(bx + bw - 52.0f, ddY, 52.0f, 34.0f);
         btnImport = RectF(btnExport.X - 6.0f - 52.0f, ddY, 52.0f, 34.0f);
         ddSortPreset = RectF(bx, ddY, btnImport.X - 6.0f - bx, 34.0f);
     } else if (activeTab == SideTab::JsGenerator) {
+        layoutScriptLimits();
         btnExternalEdit = RectF(bx + bw - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnDebugPopup = RectF(btnExternalEdit.X - 6.0f - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnGenApply = RectF(bx + bw - 48.0f, ddY, 48.0f, 34.0f);
@@ -179,7 +193,8 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
     const float infoY = ddY + 34.0f + 12.0f;
     info = RectF(bx, infoY, bw, std::max(60.0f, sidebarB.GetBottom() - 16.0f - infoY));
 
-    const float editorY = ddY + 34.0f + 10.0f;
+    const float editorY = activeTab == SideTab::Builtin ? ddY + 34.0f + 10.0f
+                                                        : settingsY + 26.0f + 8.0f;
     api = RectF(bx, sidebarB.GetBottom() - 16.0f - 84.0f, bw, 84.0f);
     const float editorH = std::max(56.0f, api.Y - 10.0f - editorY);
     editor = RectF(bx, editorY, bw, editorH);
@@ -282,7 +297,8 @@ namespace {
 ui::ButtonId FieldButtonId(int index) {
     static constexpr ui::ButtonId kFieldButtons[ui::FieldCount] = {
         ui::ButtonId::FieldMin, ui::ButtonId::FieldMax, ui::ButtonId::FieldL,
-        ui::ButtonId::FieldR, ui::ButtonId::FieldSize, ui::ButtonId::FieldSpeed};
+        ui::ButtonId::FieldR, ui::ButtonId::FieldSize, ui::ButtonId::FieldSpeed,
+        ui::ButtonId::FieldMaxSteps, ui::ButtonId::FieldTimeout};
     return index >= 0 && index < ui::FieldCount ? kFieldButtons[index] : ui::ButtonId::None;
 }
 

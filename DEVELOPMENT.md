@@ -32,6 +32,10 @@
 - 信息胶囊宽度改为连续自适应：最小宽度为一个圆点胶囊（22px），任意中间宽度都按可用文本区域绘制部分文字并自动加省略号，文本区域不足省略号宽度时只保留圆点 / 空白胶囊，不再只能在完整文字与圆点之间跳变。
 - 增加胶囊展开 / 收起宽度动画：按帧循环以指数缓动平滑过渡当前宽度到目标宽度，动画期间持续由主循环调度重绘帧，完成后自动停止；窗口尺寸变化时重置动画与命中缓存。
 
+### 脚本最大步数与超时可配置
+- 在 JS 排序 / JS 生成器标签页新增“最大步数”与“超时(ms)”数值输入框（纳入统一 FieldEditor 与数值裁剪规则）。
+- 最大步数默认 1,200,000，范围 100–10,000,000；超时默认 3,000 ms，范围 100–600,000 ms。运行 JS 排序时把当前值传入 `RunJavaScriptSort(maxSteps, timeoutMs)`，运行自定义生成器时把当前超时传入 `RunJavaScriptGenerator(timeoutMs)`；修改后立即生效，下一次执行脚本使用新限制。
+
 ### 校验遍历期间禁用悬浮提示并复用快速帧
 - 校验遍历期间禁用柱状图悬浮数值提示（与播放期间一致），并让鼠标移动不再触发额外整窗重绘，避免悬浮提示导致校验动画卡顿。
 - 校验动画帧复用播放期间的保留后备缓冲快速路径，只重绘统计卡片、图表和播放条，进一步提升 `N = 1000` 等场景的校验遍历流畅度。
@@ -192,5 +196,5 @@ ctest --test-dir build --output-on-failure
 | `data.distributions` | `tests/data/test_distributions.cpp` | 92 | 8 种内置分布（含 `N = 1000`）；确定性形状；单值域；规模裁剪；自定义分布守卫 |
 | `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 542 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println`、语法 / 运行时 / 步数 / 超时 |
 | `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println`、语法 / 运行时 / 超时错误 |
-| `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 82 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱布局 / 无间隙密集回退、播放速度 2–600 及滑块映射 |
-| **合计** |  | **2473** | 6 个套件全部通过（`PASS VisualSort tests: 2473 / 2473 checks passed in 6 suites`） |
+| `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱布局 / 无间隙密集回退、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
+| **合计** |  | **2485** | 6 个套件全部通过（`PASS VisualSort tests: 2485 / 2485 checks passed in 6 suites`） |

@@ -6,9 +6,10 @@
 
 namespace vs {
 
-// Composed controller for the six numeric input fields (value min/max, sort
-// range L/R, data size and playback speed). Owns display texts and the active
-// edit buffer; range validation is performed by App when a commit is applied.
+// Composed controller for the numeric input fields (value min/max, sort range
+// L/R, data size, playback speed, script max steps and timeout). Owns display
+// texts and the active edit buffer; range validation is performed by App when
+// a commit is applied.
 class FieldEditor {
 public:
     struct CommitResult {

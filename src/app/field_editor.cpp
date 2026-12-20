@@ -45,7 +45,14 @@ void FieldEditor::AppendDigit(wchar_t ch) {
         buffer_.clear();
         selectAll_ = false;
     }
-    const std::size_t maxDigits = editingField_ == ui::FieldSize ? 4u : 3u;
+    std::size_t maxDigits = 3u;
+    if (editingField_ == ui::FieldSize) {
+        maxDigits = 4u;
+    } else if (editingField_ == ui::FieldMaxSteps) {
+        maxDigits = 8u;
+    } else if (editingField_ == ui::FieldTimeout) {
+        maxDigits = 7u;
+    }
     if (buffer_.size() < maxDigits) buffer_.push_back(ch);
 }
 

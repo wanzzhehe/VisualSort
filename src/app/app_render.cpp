@@ -217,6 +217,8 @@ void App::Render(Graphics& g) {
         s.generatorError = generatorError_;
         s.fileIoError = fileIoError_;
         s.customGenerator = (cfg_.distribution == Distribution::CustomJavaScript);
+        s.scriptMaxSteps = scriptMaxSteps_;
+        s.scriptTimeoutMs = scriptTimeoutMs_;
     }
 
     model.volume.visible = volume_.PopupOpen() && openDropdown_ == DropdownId::None && audio_.Available();

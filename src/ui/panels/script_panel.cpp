@@ -8,6 +8,7 @@
 #include "ui/editor/code_editor.h"
 #include "ui/widgets/button.h"
 #include "ui/widgets/dropdown.h"
+#include "ui/widgets/num_field.h"
 
 namespace vs::ui {
 
@@ -110,6 +111,27 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         DrawTextInRect(g, L"→ 元素与指定值比较", fonts.api,
                        RectF(x + cvW, y0 + 51.0f, api.Width - 24.0f - cvW, 16.0f), Rgb(0x95A8C8),
                        StringAlignmentNear, StringAlignmentCenter, true);
+    };
+
+    auto drawScriptLimits = [&]() {
+        const DataModel& data = ctx.model->data;
+        const RectF& stepField = layout.fields[FieldMaxSteps];
+        const RectF& timeoutField = layout.fields[FieldTimeout];
+        DrawTextInRect(g, L"最大步数", fonts.small,
+                       RectF(stepField.X - 56.0f, stepField.Y, 52.0f, stepField.Height),
+                       Rgb(pal::TextSecondary), StringAlignmentNear, StringAlignmentCenter);
+        NumFieldWidget stepWidget;
+        stepWidget.SetBounds(stepField);
+        stepWidget.Render(ctx, std::to_wstring(script.scriptMaxSteps),
+                          data.editingField == FieldMaxSteps, data.editBuffer, data.editSelectAll);
+        const float label2X = stepField.GetRight() + 12.0f;
+        DrawTextInRect(g, L"超时(ms)", fonts.small,
+                       RectF(label2X, timeoutField.Y, 68.0f, timeoutField.Height),
+                       Rgb(pal::TextSecondary), StringAlignmentNear, StringAlignmentCenter);
+        NumFieldWidget timeoutWidget;
+        timeoutWidget.SetBounds(timeoutField);
+        timeoutWidget.Render(ctx, std::to_wstring(script.scriptTimeoutMs),
+                             data.editingField == FieldTimeout, data.editBuffer, data.editSelectAll);
     };
 
     auto drawGeneratorApi = [&]() {
@@ -234,6 +256,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         ButtonWidget debugButton;
         debugButton.SetBounds(layout.btnDebugPopup);
         debugButton.Render(ctx, ButtonId::DebugOpen, L"调试输出", false, true, Icon::None);
+        drawScriptLimits();
 
         if (script.sortEditor) script.sortEditor->Render(ctx);
 
@@ -287,6 +310,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     ButtonWidget applyButton;
     applyButton.SetBounds(layout.btnGenApply);
     applyButton.Render(ctx, ButtonId::ApplyGenerator, L"生成", true, true, Icon::None);
+    drawScriptLimits();
 
     if (script.genEditor) script.genEditor->Render(ctx);
 

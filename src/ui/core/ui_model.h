@@ -88,6 +88,8 @@ struct ScriptModel {
     std::wstring generatorError;
     std::wstring fileIoError;
     bool customGenerator = false;
+    int scriptMaxSteps = 0;
+    int scriptTimeoutMs = 0;
 };
 
 struct VolumeModel {

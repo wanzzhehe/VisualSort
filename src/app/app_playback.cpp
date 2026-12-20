@@ -115,7 +115,7 @@ bool App::PrepareSteps() {
                             kDefaultMaxSteps);
     } else {
         result = RunJavaScriptSort(WideToUtf8(sortEditor_.Text()), initialData_, rangeL_, rangeR_,
-                                   kDefaultMaxSteps, kJsTimeoutMs);
+                                   static_cast<std::size_t>(scriptMaxSteps_), scriptTimeoutMs_);
     }
     AppendDebugOutput(result.debugOutput);
 

@@ -91,6 +91,8 @@ void App::RegisterButtonActions() {
     bind(ButtonId::FieldR, [this] { BeginFieldEdit(FieldR); });
     bind(ButtonId::FieldSize, [this] { BeginFieldEdit(FieldSize); });
     bind(ButtonId::FieldSpeed, [this] { BeginFieldEdit(FieldSpeed); });
+    bind(ButtonId::FieldMaxSteps, [this] { BeginFieldEdit(FieldMaxSteps); });
+    bind(ButtonId::FieldTimeout, [this] { BeginFieldEdit(FieldTimeout); });
 }
 
 void App::RegisterDropdownActions() {
