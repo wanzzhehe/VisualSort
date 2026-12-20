@@ -46,6 +46,7 @@ public:
     Gdiplus::RectF btnExport;
     Gdiplus::RectF btnExternalEdit;
     Gdiplus::RectF btnDebugPopup;
+    Gdiplus::RectF btnDebugPauseToggle;
     Gdiplus::RectF btnGenApply;
 
     Gdiplus::RectF info;

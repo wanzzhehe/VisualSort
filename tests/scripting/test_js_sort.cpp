@@ -258,6 +258,18 @@ void TestJsLanguageFeatures() {
         VSTEST_CHECK(stats.swaps == 1 && stats.assignments == 3 && stats.compares == 0);
         VSTEST_CHECK((replay == std::vector<int>{9, 5, 2, 7, 4, 1, 8, 3}));
     }
+
+    // Disabling Debug.Pause makes Debug.Pause() a no-op that records no marker.
+    auto debugPauseOff = RunJavaScriptSort(
+        "function sort(a) { Debug.Pause(); a.swap(0, 1); }", data, 0, 7,
+        kDefaultMaxSteps, kJsTimeoutMs, false);
+    VSTEST_CHECK_MSG(debugPauseOff.ok, debugPauseOff.error);
+    if (debugPauseOff.ok) {
+        VSTEST_CHECK(debugPauseOff.steps.size() == 1);
+        if (!debugPauseOff.steps.empty()) {
+            VSTEST_CHECK(debugPauseOff.steps[0].type == StepType::Swap);
+        }
+    }
 }
 
 void TestSortErrorsAndLimits() {

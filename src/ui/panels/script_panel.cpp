@@ -118,20 +118,40 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         const RectF& stepField = layout.fields[FieldMaxSteps];
         const RectF& timeoutField = layout.fields[FieldTimeout];
         DrawTextInRect(g, L"最大步数", fonts.small,
-                       RectF(stepField.X - 56.0f, stepField.Y, 52.0f, stepField.Height),
+                       RectF(stepField.X - 48.0f, stepField.Y, 44.0f, stepField.Height),
                        Rgb(pal::TextSecondary), StringAlignmentNear, StringAlignmentCenter);
         NumFieldWidget stepWidget;
         stepWidget.SetBounds(stepField);
         stepWidget.Render(ctx, std::to_wstring(script.scriptMaxSteps),
                           data.editingField == FieldMaxSteps, data.editBuffer, data.editSelectAll);
-        const float label2X = stepField.GetRight() + 12.0f;
+        const float label2X = stepField.GetRight() + 10.0f;
         DrawTextInRect(g, L"超时(ms)", fonts.small,
-                       RectF(label2X, timeoutField.Y, 68.0f, timeoutField.Height),
+                       RectF(label2X, timeoutField.Y, 48.0f, timeoutField.Height),
                        Rgb(pal::TextSecondary), StringAlignmentNear, StringAlignmentCenter);
         NumFieldWidget timeoutWidget;
         timeoutWidget.SetBounds(timeoutField);
         timeoutWidget.Render(ctx, std::to_wstring(script.scriptTimeoutMs),
                              data.editingField == FieldTimeout, data.editBuffer, data.editSelectAll);
+        if (script.activeTab == SideTab::JsSort) {
+            const RectF& r = layout.btnDebugPauseToggle;
+            const bool on = script.debugPauseEnabled;
+            const bool hover = ctx.IsHover(r);
+            const bool pressed = ctx.IsPressed(r, ButtonId::DebugPauseToggle);
+            const Color bg = on ? (hover ? Rgb(0x163447) : Rgb(0x112B3B))
+                                : (pressed ? Rgb(0x0D1526) : (hover ? Rgb(0x182744) : Rgb(0x101A2E)));
+            const Color border = on ? Rgb(pal::Cyan, hover ? 190 : 130)
+                                    : (hover ? Rgb(0x344970) : Rgb(0x243350));
+            const Color fg = on ? Rgb(0xC4EEFF) : (hover ? Rgb(0xD9E3F7) : Rgb(0x8FA0BF));
+            FillRoundedRect(g, r, 10.0f, bg);
+            DrawRoundedRect(g, r, 10.0f, border, 1.0f);
+            DrawTextInRect(g, L"Debug.Pause", fonts.tinyBold,
+                           RectF(r.X + 7.0f, r.Y, r.Width - 37.0f, r.Height), fg,
+                           StringAlignmentNear, StringAlignmentCenter, true);
+            const RectF track(r.GetRight() - 6.0f - 22.0f, r.Y + (r.Height - 12.0f) * 0.5f, 22.0f, 12.0f);
+            FillRoundedRect(g, track, 6.0f, on ? Rgb(pal::Cyan, 150) : Rgb(0x22314D));
+            FillCircle(g, on ? track.GetRight() - 5.5f : track.X + 5.5f, track.Y + 6.0f, 3.8f,
+                       on ? Rgb(0xEAFBFF) : Rgb(0x8FA0BF));
+        }
     };
 
     auto drawGeneratorApi = [&]() {

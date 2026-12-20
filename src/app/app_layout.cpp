@@ -54,7 +54,7 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
     const float top = 76.0f;
     const float bottom = H - margin;
 
-    const float sidebarW = std::clamp(W * 0.285f, 340.0f, 420.0f);
+    const float sidebarW = std::clamp(W * 0.285f, 390.0f, 420.0f);
     const float leftX = margin;
     const float leftW = std::max(600.0f, W - 2.0f * margin - gap - sidebarW);
     const float sidebarX = leftX + leftW + gap;
@@ -167,14 +167,16 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
     fields[FieldTimeout] = RectF();
     btnExternalEdit = RectF();
     btnDebugPopup = RectF();
+    btnDebugPauseToggle = RectF();
     btnGenApply = RectF();
     auto layoutScriptLimits = [&]() {
-        fields[FieldMaxSteps] = RectF(bx + 56.0f, settingsY, 76.0f, 26.0f);
-        const float label2X = fields[FieldMaxSteps].GetRight() + 12.0f;
-        fields[FieldTimeout] = RectF(label2X + 72.0f, settingsY, 64.0f, 26.0f);
+        fields[FieldMaxSteps] = RectF(bx + 48.0f, settingsY, 70.0f, 26.0f);
+        const float label2X = fields[FieldMaxSteps].GetRight() + 10.0f;
+        fields[FieldTimeout] = RectF(label2X + 50.0f, settingsY, 60.0f, 26.0f);
     };
     if (activeTab == SideTab::JsSort) {
         layoutScriptLimits();
+        btnDebugPauseToggle = RectF(bx + bw - 104.0f, settingsY, 104.0f, 26.0f);
         btnExternalEdit = RectF(bx + bw - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnDebugPopup = RectF(btnExternalEdit.X - 6.0f - 78.0f, labelY - 2.0f, 78.0f, 20.0f);
         btnExport = RectF(bx + bw - 52.0f, ddY, 52.0f, 34.0f);
@@ -354,6 +356,7 @@ ui::ButtonId AppLayout::HitButton(float x, float y, ui::SideTab activeTab, const
     } else {
         if (activeTab == ui::SideTab::JsSort) {
             if (ddSortPreset.Contains(x, y)) return ui::ButtonId::DropdownSortPreset;
+            if (btnDebugPauseToggle.Contains(x, y)) return ui::ButtonId::DebugPauseToggle;
         } else {
             if (ddGenPreset.Contains(x, y)) return ui::ButtonId::DropdownGenPreset;
             if (btnGenApply.Contains(x, y)) return ui::ButtonId::ApplyGenerator;

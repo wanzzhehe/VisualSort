@@ -20,6 +20,7 @@ struct JsRunContext {
     int timeoutMs = 0;
     bool limitHit = false;
     bool timedOut = false;
+    bool debugPauseEnabled = true;
     std::string* debugOutput = nullptr;
 };
 
@@ -57,6 +58,7 @@ JSValue ThrowStepLimit(JSContext* ctx, JsRunContext* rc) {
 JSValue JsDebugPause(JSContext* ctx, JSValueConst /*thisVal*/, int /*argc*/, JSValueConst* /*argv*/) {
     auto* rc = static_cast<JsRunContext*>(JS_GetContextOpaque(ctx));
     if (!rc || !rc->recorder) return JS_UNDEFINED;
+    if (!rc->debugPauseEnabled) return JS_UNDEFINED;
     try {
         rc->recorder->debugPause();
         return JS_UNDEFINED;
@@ -253,7 +255,8 @@ std::string TimeoutMessage(int timeoutMs) {
 }  // namespace
 
 RunResult RunJavaScriptSort(const std::string& utf8Source, const std::vector<int>& initialData,
-                            int rangeL, int rangeR, std::size_t maxSteps, int timeoutMs) {
+                            int rangeL, int rangeR, std::size_t maxSteps, int timeoutMs,
+                            bool debugPauseEnabled) {
     RunResult result;
 
     std::string source = utf8Source;
@@ -291,6 +294,7 @@ RunResult RunJavaScriptSort(const std::string& utf8Source, const std::vector<int
         runCtx.maxSteps = maxSteps;
         runCtx.timeoutMs = timeoutMs;
         runCtx.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+        runCtx.debugPauseEnabled = debugPauseEnabled;
         runCtx.debugOutput = &debugOutput;
         JS_SetContextOpaque(ctx, &runCtx);
         JS_SetInterruptHandler(rt, JsInterruptHandler, &runCtx);

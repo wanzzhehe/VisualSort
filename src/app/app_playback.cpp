@@ -115,7 +115,8 @@ bool App::PrepareSteps() {
                             kDefaultMaxSteps);
     } else {
         result = RunJavaScriptSort(WideToUtf8(sortEditor_.Text()), initialData_, rangeL_, rangeR_,
-                                   static_cast<std::size_t>(scriptMaxSteps_), scriptTimeoutMs_);
+                                   static_cast<std::size_t>(scriptMaxSteps_), scriptTimeoutMs_,
+                                   debugPauseEnabled_);
     }
     AppendDebugOutput(result.debugOutput);
 
@@ -311,11 +312,12 @@ App::AnimPumpResult App::PumpAnimation() {
             for (int k = 0; k < count && stepIndex_ < steps_.size(); ++k) {
                 const Step& next = steps_[stepIndex_];
                 if (next.type == StepType::DebugPause) {
+                    ++stepIndex_;
+                    if (!debugPauseEnabled_) continue;  // disabled: skip and keep playing
                     // Unconditionally pause at the Debug.Pause() marker, even if
                     // this frame had more steps queued. Skip the marker itself
                     // and keep the previous step's highlight / operation text,
                     // matching the paused single-step state.
-                    ++stepIndex_;
                     state_ = PlayState::Paused;
                     stepAccum_ = 0.0;
                     audio_.ClearPending();
@@ -326,7 +328,7 @@ App::AnimPumpResult App::PumpAnimation() {
                 appliedAny = true;
             }
             if (appliedAny) TriggerStepAudio(activeStep_);
-            if (appliedAny && !pausedByDebug && stepIndex_ >= steps_.size()) {
+            if (!pausedByDebug && stepIndex_ >= steps_.size()) {
                 FinishPlayback();
             }
         }
@@ -465,12 +467,16 @@ void App::HandleStep() {
     state_ = PlayState::Paused;
     stepAccum_ = 0.0;
     if (steps_[stepIndex_].type == StepType::DebugPause) {
-        // Skip the pause marker while preserving the previous operation's
-        // highlight / description; stay paused.
-        ++stepIndex_;
+        // Skip pause marker(s): when disabled, keep going to the next real
+        // operation; when enabled, stay paused with the previous highlight.
+        while (stepIndex_ < steps_.size() && steps_[stepIndex_].type == StepType::DebugPause) {
+            ++stepIndex_;
+        }
         audio_.ClearPending();
-        Redraw();
-        return;
+        if (!debugPauseEnabled_ || stepIndex_ >= steps_.size()) {
+            Redraw();
+            return;
+        }
     }
     const Step nextStep = steps_[stepIndex_];
     ApplyStepForPlayback(nextStep, now);

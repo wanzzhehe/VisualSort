@@ -73,6 +73,7 @@ void App::Render(Graphics& g) {
     layout.btnExport = layout_.btnExport;
     layout.btnExternalEdit = layout_.btnExternalEdit;
     layout.btnDebugPopup = layout_.btnDebugPopup;
+    layout.btnDebugPauseToggle = layout_.btnDebugPauseToggle;
     layout.btnGenApply = layout_.btnGenApply;
     layout.info = layout_.info;
     layout.editor = layout_.editor;
@@ -219,6 +220,7 @@ void App::Render(Graphics& g) {
         s.customGenerator = (cfg_.distribution == Distribution::CustomJavaScript);
         s.scriptMaxSteps = scriptMaxSteps_;
         s.scriptTimeoutMs = scriptTimeoutMs_;
+        s.debugPauseEnabled = debugPauseEnabled_;
     }
 
     model.volume.visible = volume_.PopupOpen() && openDropdown_ == DropdownId::None && audio_.Available();

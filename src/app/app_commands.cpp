@@ -77,6 +77,12 @@ void App::RegisterButtonActions() {
         fullRedrawPending_ = true;
         Redraw();
     });
+    bind(ButtonId::DebugPauseToggle, [this] {
+        debugPauseEnabled_ = !debugPauseEnabled_;
+        algorithmChangePending_ = true;
+        fullRedrawPending_ = true;
+        Redraw();
+    });
     bind(ButtonId::ApplyGenerator, [this] {
         fileIoError_.clear();
         cfg_.distribution = Distribution::CustomJavaScript;

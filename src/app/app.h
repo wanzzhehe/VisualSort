@@ -266,6 +266,7 @@ private:
     bool finalSorted_ = false;
     int scriptMaxSteps_ = static_cast<int>(kDefaultMaxSteps);
     int scriptTimeoutMs_ = kJsTimeoutMs;
+    bool debugPauseEnabled_ = true;
     double speedSps_ = 90.0;
     double stepAccum_ = 0.0;
     std::chrono::steady_clock::time_point lastTick_{};
