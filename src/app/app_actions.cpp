@@ -396,29 +396,40 @@ void App::HandleExternalEdit() {
     if (externalEditTimerOn_) PollExternalEdits();
     fileIoError_.clear();
     const bool generator = activeTab_ == SideTab::JsGenerator;
+    const int slot = generator ? 1 : 0;
     const std::wstring text = ActiveEditor().Text();
     const std::string utf8 = WideToUtf8(text);
 
-    wchar_t tempBuffer[MAX_PATH] = {0};
-    const DWORD tempLen = GetTempPathW(MAX_PATH, tempBuffer);
-    if (tempLen == 0 || tempLen >= MAX_PATH) {
-        fileIoError_ = L"无法获取临时目录，无法调用外部编辑器";
-        Redraw();
-        return;
-    }
-    std::wstring dir(tempBuffer);
-    dir += L"VisualSort";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    std::wstring path = dir;
-    path += generator ? L"\\generator_" : L"\\sort_";
-    path += std::to_wstring(GetCurrentProcessId());
-    path += L".js";
+    // If the current script came from an imported external file, edit that
+    // source file directly instead of creating a temporary copy.
+    const bool directImported = !importedScriptPath_[slot].empty();
+    std::wstring dir;
+    std::wstring path;
+    if (directImported) {
+        path = importedScriptPath_[slot];
+        dir = DirectoryOf(path);
+    } else {
+        wchar_t tempBuffer[MAX_PATH] = {0};
+        const DWORD tempLen = GetTempPathW(MAX_PATH, tempBuffer);
+        if (tempLen == 0 || tempLen >= MAX_PATH) {
+            fileIoError_ = L"无法获取临时目录，无法调用外部编辑器";
+            Redraw();
+            return;
+        }
+        dir = tempBuffer;
+        dir += L"VisualSort";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        path = dir;
+        path += generator ? L"\\generator_" : L"\\sort_";
+        path += std::to_wstring(GetCurrentProcessId());
+        path += L".js";
 
-    std::wstring error;
-    if (!WriteTextFileUtf8(path, utf8, error)) {
-        fileIoError_ = L"无法创建外部编辑临时文件：" + error;
-        Redraw();
-        return;
+        std::wstring error;
+        if (!WriteTextFileUtf8(path, utf8, error)) {
+            fileIoError_ = L"无法创建外部编辑临时文件：" + error;
+            Redraw();
+            return;
+        }
     }
 
     auto launch = [&](const wchar_t* verb, const wchar_t* file, const wchar_t* params) {
@@ -463,10 +474,11 @@ void App::HandleExternalEdit() {
         return;
     }
 
-    const int slot = generator ? 1 : 0;
-    externalEditActive_[slot] = true;
-    externalEditPath_[slot] = path;
-    externalEditLastUtf8_[slot] = utf8;
+    if (!directImported) {
+        externalEditActive_[slot] = true;
+        externalEditPath_[slot] = path;
+        externalEditLastUtf8_[slot] = utf8;
+    }
     UpdateExternalEditTimer();
     Redraw();
 }
