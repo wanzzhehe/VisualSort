@@ -580,16 +580,10 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         Color color;
         std::vector<Rect> rects;
     };
-    struct FloatRectBatch {
-        Color color;
-        std::vector<RectF> rects;
-    };
     std::vector<RectBatch> bodyBatches;
     std::vector<RectBatch> capBatches;
-    std::vector<FloatRectBatch> aaBatches;
-    bodyBatches.reserve(8);
+    bodyBatches.reserve(24);
     capBatches.reserve(8);
-    aaBatches.reserve(8);
     const bool thinBars = bars.barPx <= 2;
     auto addRect = [](std::vector<RectBatch>& batches, const Color& color, const Rect& rect) {
         for (RectBatch& batch : batches) {
@@ -599,19 +593,6 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
             }
         }
         RectBatch batch;
-        batch.color = color;
-        batch.rects.reserve(64);
-        batch.rects.push_back(rect);
-        batches.push_back(std::move(batch));
-    };
-    auto addFloatRect = [](std::vector<FloatRectBatch>& batches, const Color& color, const RectF& rect) {
-        for (FloatRectBatch& batch : batches) {
-            if (batch.color.GetValue() == color.GetValue()) {
-                batch.rects.push_back(rect);
-                return;
-            }
-        }
-        FloatRectBatch batch;
         batch.color = color;
         batch.rects.reserve(64);
         batch.rects.push_back(rect);
@@ -700,12 +681,23 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
             const bool hasBand = (heightPx > radiusPx + 3);
             spriteDraws.push_back(SpriteDraw{leftPx, barTopPx, cornerH, body, hasBand});
         } else if (thinBars) {
-            // Fractional-height bars filled as an anti-aliased path smooth the
-            // stepped top edge of dense / medium-density charts.
-            const float top = static_cast<float>(bottomPx) - exactHeightPx;
-            addFloatRect(aaBatches, body,
-                         RectF(static_cast<float>(leftPx), top, static_cast<float>(drawBarWidthPx),
-                               exactHeightPx));
+            // Cheap anti-aliasing without per-frame GDI+ paths: draw the full
+            // pixel rows as opaque rectangles and blend the fractional top row
+            // using one of four quantized alpha levels. All rectangles are
+            // batched into a few FillRectangles() calls.
+            const int fullPx = static_cast<int>(std::floor(exactHeightPx + 0.0001f));
+            const float frac = exactHeightPx - static_cast<float>(fullPx);
+            if (fullPx > 0) {
+                addRect(bodyBatches, body, Rect(leftPx, bottomPx - fullPx, drawBarWidthPx, fullPx));
+            }
+            const int level = static_cast<int>(std::lround(frac * 4.0f));
+            if (level > 0 && fullPx < maxHeightPx) {
+                const unsigned char alpha =
+                    static_cast<unsigned char>(std::min(255, level * 255 / 4));
+                const Color partial(alpha, body.GetR(), body.GetG(), body.GetB());
+                addRect(bodyBatches, partial,
+                        Rect(leftPx, bottomPx - fullPx - 1, drawBarWidthPx, 1));
+            }
         } else {
             addRect(bodyBatches, body, Rect(leftPx, barTopPx, drawBarWidthPx, heightPx));
             if (heightPx > 9) {
@@ -745,17 +737,6 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         for (const RectBatch& batch : capBatches) {
             SolidBrush brush(batch.color);
             g.FillRectangles(&brush, batch.rects.data(), static_cast<INT>(batch.rects.size()));
-        }
-        if (!aaBatches.empty()) {
-            g.SetSmoothingMode(SmoothingModeAntiAlias);
-            for (const FloatRectBatch& batch : aaBatches) {
-                GraphicsPath path;
-                path.SetFillMode(FillModeWinding);
-                for (const RectF& rect : batch.rects) path.AddRectangle(rect);
-                SolidBrush brush(batch.color);
-                g.FillPath(&brush, &path);
-            }
-            g.SetSmoothingMode(SmoothingModeNone);
         }
         // Baseline in device pixels, aligned with the snapped bar bottoms.
         SolidBrush baseBrush(Rgb(0x2E4062));
