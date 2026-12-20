@@ -2,6 +2,10 @@
 
 一个排序算法可视化程序：用柱状图动画展示排序过程，内置 8 种排序算法和 8 种数据分布，并支持自定义 JavaScript 排序脚本与数据生成器。界面完全自绘，支持逐显示器 DPI 感知。
 
+> **AI 生成说明**：本项目由 AI 生成，包括但不限于需求分析、代码实现、界面设计、文档、测试用例与截图说明；使用或二次开发前请自行评估与验证。
+>
+> **开源许可**：本项目采用 **MITNC-1.0（MIT + NO CLAUDE License，即 MIT + No Claude 许可）**，详见 [LICENSE](LICENSE)。除排除方（Anthropic 及其关联方、代表其行事的人员及相关爬虫 / 模型 / 流水线等）外，其余使用者享有与 MIT 相同的使用、修改、分发与商用权利。
+
 ![内置算法运行中](docs/screenshot-builtin.png)
 
 ![自定义 JavaScript 排序脚本](docs/screenshot-js.png)
@@ -256,7 +260,15 @@ function sort(a) {
 
 ## 第三方组件
 
-- **QuickJS-ng 0.10.1**（MIT License，见 `third_party/quickjs/LICENSE`）：用于执行用户自定义排序 / 数据生成脚本。项目的界面、控件、音频与排序逻辑均为自研代码，不依赖其他第三方 UI 库。
+- **QuickJS-ng 0.10.1**（MIT License，见 `third_party/quickjs/LICENSE`）：用于执行用户自定义排序 / 数据生成脚本。项目的界面、控件、音频与排序逻辑由 AI 生成，不依赖其他第三方 UI 库。
+
+## 开源许可
+
+- 本项目采用 **MITNC-1.0（MIT + NO CLAUDE License）**，完整条款见 [LICENSE](LICENSE)。
+- 除“排除方”（Anthropic, PBC 及其关联方、代表其行事的人员，以及其拥有或运营的爬虫、训练 / 评测流水线、模型、产品与自动化系统，包括 Claude、Claude Code、ClaudeBot 等）外，任何个人或实体均享有与 MIT 许可相同的权利：可免费使用、复制、修改、合并、发布、分发、再许可和销售本项目。
+- 排除方不获得本项目任何版权、专利或其他权利；不得抓取、训练、微调、蒸馏、评测、生成合成数据或以其他方式使用本项目。再分发或衍生作品（包括由此衍生的数据、权重与基准）必须保留本许可的排除条款，且不得向排除方转交本项目。
+- MITNC-1.0 是针对特定主体限制权利的 source-available 自定义许可，并非 OSI 认定的开源许可；如你的组织属于排除方或需要正式法律意见，请咨询专业法律顾问。
+- 第三方组件 **QuickJS-ng 0.10.1** 仍遵循其自身的 MIT License（见 `third_party/quickjs/LICENSE`），不受本项目 MITNC-1.0 限制，请保留其原始版权与许可声明。
 
 ## 开发说明
 
