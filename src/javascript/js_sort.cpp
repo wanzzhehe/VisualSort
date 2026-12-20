@@ -54,6 +54,19 @@ JSValue ThrowStepLimit(JSContext* ctx, JsRunContext* rc) {
     return JS_ThrowRangeError(ctx, "操作步数超过上限 (%zu 步)，已中止执行", rc->maxSteps);
 }
 
+JSValue JsDebugPause(JSContext* ctx, JSValueConst /*thisVal*/, int /*argc*/, JSValueConst* /*argv*/) {
+    auto* rc = static_cast<JsRunContext*>(JS_GetContextOpaque(ctx));
+    if (!rc || !rc->recorder) return JS_UNDEFINED;
+    try {
+        rc->recorder->debugPause();
+        return JS_UNDEFINED;
+    } catch (const StepLimitError&) {
+        return ThrowStepLimit(ctx, rc);
+    } catch (const SortError& e) {
+        return JS_ThrowRangeError(ctx, "%s", e.what());
+    }
+}
+
 Recorder* RecorderFromThis(JSContext* ctx, JSValueConst thisVal) {
     auto* rc = static_cast<JsRunContext*>(JS_GetContextOpaque(ctx));
     if (!rc) return nullptr;
@@ -281,7 +294,7 @@ RunResult RunJavaScriptSort(const std::string& utf8Source, const std::vector<int
         runCtx.debugOutput = &debugOutput;
         JS_SetContextOpaque(ctx, &runCtx);
         JS_SetInterruptHandler(rt, JsInterruptHandler, &runCtx);
-        InstallJsDebug(ctx, JsDebugPrint, JsDebugPrintln);
+        InstallJsDebug(ctx, JsDebugPrint, JsDebugPrintln, JsDebugPause);
 
         JSClassID classId = 0;
         JS_NewClassID(rt, &classId);

@@ -44,6 +44,9 @@ public:
     // Counts one comparison and one access (only a[index] is read).
     int compareValue(int index, double value);
     void swap(int a, int b);
+    // Records a Debug.Pause() playback pause marker without touching the array
+    // or any counter; still counts towards the step limit.
+    void debugPause();
     // Compares two temporary (non-array) values and counts one comparison.
     int compareValues(int lhs, int rhs);
 

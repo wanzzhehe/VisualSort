@@ -87,6 +87,7 @@ void TestGeneratorValidation() {
         function generate(n, min, max) {
           Debug.Print('gen', n);
           Debug.Println(min, max);
+          Debug.Pause();
           return Array(n).fill(min);
         }
     )JS";

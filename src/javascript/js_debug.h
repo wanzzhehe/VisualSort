@@ -15,7 +15,10 @@ namespace vs {
 JSValue JsDebugPrintTo(JSContext* ctx, int argc, JSValueConst* argv, bool newline,
                        std::string& output);
 
-// Installs the global `Debug` object with `Print` and `Println` methods.
-void InstallJsDebug(JSContext* ctx, JSCFunction* printFn, JSCFunction* printlnFn);
+// Installs the global `Debug` object with `Print`, `Println` and `Pause`
+// methods. `pauseFn` records a playback pause marker in sorting scripts (and is
+// a no-op in generator scripts).
+void InstallJsDebug(JSContext* ctx, JSCFunction* printFn, JSCFunction* printlnFn,
+                    JSCFunction* pauseFn);
 
 }  // namespace vs

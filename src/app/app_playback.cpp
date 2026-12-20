@@ -55,6 +55,8 @@ std::wstring DescribeStepText(const Step& s, const std::vector<int>& data) {
             if (s.i == s.j) return L"交换 " + at(s.i) + L"（与自身交换）";
             return L"交换 " + at(s.i) + L" = " + std::to_wstring(val(s.i)) + L"  ↔  " + at(s.j) + L" = " +
                    std::to_wstring(val(s.j));
+        case StepType::DebugPause:
+            return L"调试暂停 · 点击“继续”或“单步”恢复播放";
     }
     return L"";
 }
@@ -200,6 +202,8 @@ void App::TriggerStepAudio(const Step& step) {
         case StepType::Swap:
             audio_.PlayPair(valueAt(step.i), valueAt(step.j), maxValue, 48);
             break;
+        case StepType::DebugPause:
+            break;
     }
 }
 
@@ -301,16 +305,30 @@ App::AnimPumpResult App::PumpAnimation() {
         stepAccum_ += dt * speedSps_;
         const int count = static_cast<int>(std::floor(stepAccum_));
         bool appliedAny = false;
+        bool pausedByDebug = false;
         if (count > 0) {
             stepAccum_ -= static_cast<double>(count);
             for (int k = 0; k < count && stepIndex_ < steps_.size(); ++k) {
-                ApplyStepForPlayback(steps_[stepIndex_], now);
+                const Step& next = steps_[stepIndex_];
+                ApplyStepForPlayback(next, now);
                 appliedAny = true;
+                if (next.type == StepType::DebugPause) {
+                    // Unconditionally pause at the Debug.Pause() marker, even if
+                    // this frame had more steps queued.
+                    state_ = PlayState::Paused;
+                    stepAccum_ = 0.0;
+                    audio_.ClearPending();
+                    pausedByDebug = true;
+                    break;
+                }
             }
             if (appliedAny) TriggerStepAudio(activeStep_);
-            if (appliedAny && stepIndex_ >= steps_.size()) {
+            if (appliedAny && !pausedByDebug && stepIndex_ >= steps_.size()) {
                 FinishPlayback();
             }
+        }
+        if (pausedByDebug) {
+            requestPaint = true;
         }
 
         if (state_ == PlayState::Playing) {
@@ -405,6 +423,16 @@ void App::HandleStartPause() {
         return;
     }
 
+    if (stepIndex_ >= steps_.size()) {
+        const auto now = std::chrono::steady_clock::now();
+        animStart_ = now - std::chrono::seconds(1);
+        animDuration_ = 0.01f;
+        lastTick_ = now;
+        FinishPlayback();
+        Redraw();
+        return;
+    }
+
     state_ = PlayState::Playing;
     stepAccum_ = fresh ? 1.0 : 0.0;
     lastTick_ = std::chrono::steady_clock::now();
@@ -431,11 +459,12 @@ void App::HandleStep() {
     if (stepIndex_ >= steps_.size()) return;
 
     const auto now = std::chrono::steady_clock::now();
+    const Step nextStep = steps_[stepIndex_];
     state_ = PlayState::Paused;
     stepAccum_ = 0.0;
-    ApplyStepForPlayback(steps_[stepIndex_], now);
+    ApplyStepForPlayback(nextStep, now);
     TriggerStepAudio(activeStep_);
-    if (stepIndex_ >= steps_.size()) {
+    if (nextStep.type != StepType::DebugPause && stepIndex_ >= steps_.size()) {
         FinishPlayback();
     }
     Redraw();

@@ -30,7 +30,7 @@ void VerifyRun(const std::string& label, const RunResult& run, const std::vector
     SortStats stats;
     bool indexesInRange = true;
     for (const Step& step : run.steps) {
-        if (step.type == StepType::CompareValues) continue;
+        if (step.type == StepType::CompareValues || step.type == StepType::DebugPause) continue;
         indexesInRange = indexesInRange && step.i >= rangeL && step.i <= rangeR;
         if (step.j != kNoStepIndex) indexesInRange = indexesInRange && step.j >= rangeL && step.j <= rangeR;
         ApplyStep(step, replay, stats);

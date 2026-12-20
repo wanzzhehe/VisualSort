@@ -27,9 +27,11 @@
 - 通过 400 ms 定时轮询与窗口重新获得焦点检查外部文件变化；导入的源文件直接复用自动重新加载监听，临时文件则使用独立的外部编辑会话监听；保存后自动读回编辑区（处理 UTF-8 BOM），排序脚本更新走 `MarkAlgorithmChanged` 不打断播放，生成器在自定义分布激活时自动重新生成数据。
 - 手动编辑脚本、导入文件或切换预设时取消对应槽位的同步；程序退出时停止定时器并尝试清理临时文件（不会删除导入的源文件）。
 
-### JS 脚本 Debug.Print / Debug.Println 与调试输出弹窗
-- 在 QuickJS 的排序与数据生成器两个运行上下文中注册全局 `Debug` 对象及 `Debug.Print(...)`、`Debug.Println(...)` 方法。
+### JS 脚本 Debug.Print / Debug.Println / Debug.Pause 与调试输出弹窗
+- 在 QuickJS 的排序与数据生成器两个运行上下文中注册全局 `Debug` 对象及 `Debug.Print(...)`、`Debug.Println(...)`、`Debug.Pause()` 方法。
 - 参数按字符串转换并用空格拼接；`Debug.Print` 不附加换行，`Debug.Println` 追加 `\n`。输出到 `OutputDebugStringW`（前缀 `[VisualSort JS] `），并以原始文本流记录在运行结果的 `debugOutput` 字符串中；不产生排序步骤、不影响统计计数。
+- 排序脚本的 `Debug.Pause()` 通过 `Recorder::debugPause()` 在步骤序列中按调用顺序插入 `StepType::DebugPause` 标记（无统计计数、受最大步数上限约束）；数据生成器运行时的 `Debug.Pause()` 为空操作。
+- 播放回放遇到 `StepType::DebugPause` 时在 `App::PumpAnimation()` 中立刻将状态设为 `Paused`、清空待播放音频并中断当前帧剩余步骤；操作条显示“调试暂停 · 点击‘继续’或‘单步’恢复播放”。点击继续 / 单步从后续步骤恢复；若暂停标记位于末尾，继续时会进入校验流程；“直接完成”跳过暂停标记直接完成。
 - 新增 GDI+ 自绘的“调试输出”浮层弹窗（`ui/overlays/debug_popup.*`）：不自动弹出，通过 JS 标签页标题行新增的“调试输出”按钮打开；弹窗显示已收集的输出并保留 `Print` 的无换行拼接语义，弹窗打开期间新输出实时刷新；支持清空、关闭与滚轮滚动，输出过长时最多保留最近 200,000 个字符；播放期间也会在快速帧路径中绘制浮层。
 
 ### 图表信息胶囊悬停稳定与自适应动画
@@ -200,10 +202,10 @@ ctest --test-dir build --output-on-failure
 
 | 套件 | 目录 | 检查数 | 覆盖内容 |
 | --- | --- | ---: | --- |
-| `sorting.recorder` | `tests/sorting/test_recorder.cpp` | 70 | Recorder 操作、`CompareValue` 步骤负载、范围局部下标映射、计数口径、越界与步数上限、`uint16_t` 紧凑 Step 与 65535 数值边界、程序校验顺序与成员完整性检测 |
+| `sorting.recorder` | `tests/sorting/test_recorder.cpp` | 75 | Recorder 操作、`CompareValue` 步骤负载、`Debug.Pause` 暂停标记、范围局部下标映射、计数口径、越界与步数上限、`uint16_t` 紧凑 Step 与 65535 数值边界、程序校验顺序与成员完整性检测 |
 | `sorting.builtin_algorithms` | `tests/sorting/test_builtin_algorithms.cpp` | 1528 | 8 种内置算法 × 多规模 / 多分布 / 子范围 / 单元素范围；回放一致性；计数排序口径；`N = 1000` 最大规模；步数上限 |
 | `data.distributions` | `tests/data/test_distributions.cpp` | 92 | 8 种内置分布（含 `N = 1000`）；确定性形状；单值域；规模裁剪；自定义分布守卫 |
-| `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 542 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println`、语法 / 运行时 / 步数 / 超时 |
-| `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println`、语法 / 运行时 / 超时错误 |
+| `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 551 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println` / `Debug.Pause`、语法 / 运行时 / 步数 / 超时 |
+| `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println` / `Debug.Pause`、语法 / 运行时 / 超时错误 |
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
-| **合计** |  | **2488** | 6 个套件全部通过（`PASS VisualSort tests: 2488 / 2488 checks passed in 6 suites`） |
+| **合计** |  | **2502** | 6 个套件全部通过（`PASS VisualSort tests: 2502 / 2502 checks passed in 6 suites`） |

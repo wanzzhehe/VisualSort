@@ -35,6 +35,12 @@ JSValue JsDebugPrintln(JSContext* ctx, JSValueConst /*thisVal*/, int argc, JSVal
     return JsDebugPrintTo(ctx, argc, argv, true, *rc->debugOutput);
 }
 
+JSValue JsDebugPause(JSContext* /*ctx*/, JSValueConst /*thisVal*/, int /*argc*/,
+                     JSValueConst* /*argv*/) {
+    // Generators execute synchronously without playback animation.
+    return JS_UNDEFINED;
+}
+
 int GenInterruptHandler(JSRuntime* /*rt*/, void* opaque) {
     auto* rc = static_cast<JsGenContext*>(opaque);
     if (!rc) return 0;
@@ -155,7 +161,7 @@ GeneratorResult RunJavaScriptGenerator(const std::string& utf8Source, int count,
         runCtx.debugOutput = &debugOutput;
         JS_SetContextOpaque(ctx, &runCtx);
         JS_SetInterruptHandler(rt, GenInterruptHandler, &runCtx);
-        InstallJsDebug(ctx, JsDebugPrint, JsDebugPrintln);
+        InstallJsDebug(ctx, JsDebugPrint, JsDebugPrintln, JsDebugPause);
 
         // Host helper: readFile(path)
         JSValue global = JS_GetGlobalObject(ctx);

@@ -23,7 +23,8 @@ JSValue JsDebugPrintTo(JSContext* ctx, int argc, JSValueConst* argv, bool newlin
     return JS_UNDEFINED;
 }
 
-void InstallJsDebug(JSContext* ctx, JSCFunction* printFn, JSCFunction* printlnFn) {
+void InstallJsDebug(JSContext* ctx, JSCFunction* printFn, JSCFunction* printlnFn,
+                    JSCFunction* pauseFn) {
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue debugObject = JS_NewObject(ctx);
     if (JS_IsException(debugObject)) {
@@ -34,6 +35,10 @@ void InstallJsDebug(JSContext* ctx, JSCFunction* printFn, JSCFunction* printlnFn
                       JS_NewCFunction(ctx, printFn, "Print", 1));
     JS_SetPropertyStr(ctx, debugObject, "Println",
                       JS_NewCFunction(ctx, printlnFn, "Println", 1));
+    if (pauseFn) {
+        JS_SetPropertyStr(ctx, debugObject, "Pause",
+                          JS_NewCFunction(ctx, pauseFn, "Pause", 0));
+    }
     JS_SetPropertyStr(ctx, global, "Debug", debugObject);  // consumes debugObject
     JS_FreeValue(ctx, global);
 }

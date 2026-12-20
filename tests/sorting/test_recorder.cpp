@@ -58,6 +58,25 @@ void TestRecorderOperations() {
     VSTEST_CHECK(replay == buf);
 }
 
+void TestDebugPauseStep() {
+    VSTEST_SECTION("Recorder debugPause marker carries no counters or data changes");
+    std::vector<int> buf = {3, 1, 2};
+    std::vector<Step> steps;
+    Recorder rec(buf, 0, 2, steps, 10);
+    rec.debugPause();
+    VSTEST_CHECK(steps.size() == 1);
+    if (steps.size() == 1) {
+        VSTEST_CHECK(steps[0].type == StepType::DebugPause);
+        VSTEST_CHECK(steps[0].i == kNoStepIndex && steps[0].j == kNoStepIndex);
+        std::vector<int> replay = buf;
+        SortStats stats;
+        ApplyStep(steps[0], replay, stats);
+        VSTEST_CHECK(stats.compares == 0 && stats.accesses == 0 &&
+                     stats.assignments == 0 && stats.swaps == 0);
+        VSTEST_CHECK(replay == buf);
+    }
+}
+
 void TestRangeLocalIndices() {
     VSTEST_SECTION("Recorder maps range-local indices to global step indices");
     std::vector<int> buf = {1, 9, 4, 6, 2, 8, 3, 7};
@@ -200,6 +219,7 @@ void TestFindMisplacedIndices() {
 
 VSTEST_SUITE("sorting.recorder", RunSortingRecorderSuite) {
     TestRecorderOperations();
+    TestDebugPauseStep();
     TestRangeLocalIndices();
     TestErrorsAndLimits();
     TestCompactStepPayload();

@@ -97,6 +97,10 @@ void Recorder::swap(int a, int b) {
     }
 }
 
+void Recorder::debugPause() {
+    Push(Step{StepType::DebugPause, kNoStepIndex, kNoStepIndex, 0, 0, 0.0});
+}
+
 int Recorder::compareValues(int lhs, int rhs) {
     if (lhs < 0 || lhs > kMaxStepValue || rhs < 0 || rhs > kMaxStepValue) {
         throw SortError("比较的临时数值超出 uint16_t 范围 (0..65535)");
@@ -149,6 +153,8 @@ void ApplyStep(const Step& step, std::vector<int>& data, SortStats& stats) {
             }
             break;
 
+        case StepType::DebugPause:
+            break;
     }
 }
 

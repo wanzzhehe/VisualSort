@@ -33,7 +33,7 @@ void VerifySortRun(const std::string& label, const RunResult& run, const std::ve
     SortStats stats;
     bool indexesInRange = true;
     for (const Step& step : run.steps) {
-        if (step.type == StepType::CompareValues) continue;
+        if (step.type == StepType::CompareValues || step.type == StepType::DebugPause) continue;
         indexesInRange = indexesInRange && step.i >= rangeL && step.i <= rangeR;
         if (step.j != kNoStepIndex) indexesInRange = indexesInRange && step.j >= rangeL && step.j <= rangeR;
         ApplyStep(step, replay, stats);
@@ -235,6 +235,28 @@ void TestJsLanguageFeatures() {
     if (debugPrint.ok) {
         VSTEST_CHECK(debugPrint.steps.empty());
         VSTEST_CHECK(debugPrint.debugOutput == "a 8bc\n\nd");
+    }
+
+    // Debug.Pause records an in-order pause marker without affecting counters.
+    auto debugPause = RunJavaScriptSort(
+        "function sort(a) { if (Debug.Pause() !== undefined) throw new Error('return'); a.swap(0, 1); "
+        "Debug.Pause(); a.set(0, 9); }",
+        data, 0, 7);
+    VSTEST_CHECK_MSG(debugPause.ok, debugPause.error);
+    if (debugPause.ok) {
+        VSTEST_CHECK(debugPause.steps.size() == 4);
+        if (debugPause.steps.size() == 4) {
+            VSTEST_CHECK(debugPause.steps[0].type == StepType::DebugPause);
+            VSTEST_CHECK(debugPause.steps[1].type == StepType::Swap);
+            VSTEST_CHECK(debugPause.steps[2].type == StepType::DebugPause);
+            VSTEST_CHECK(debugPause.steps[2].i == kNoStepIndex && debugPause.steps[2].j == kNoStepIndex);
+            VSTEST_CHECK(debugPause.steps[3].type == StepType::Assign);
+        }
+        std::vector<int> replay = data;
+        SortStats stats;
+        for (const Step& s : debugPause.steps) ApplyStep(s, replay, stats);
+        VSTEST_CHECK(stats.swaps == 1 && stats.assignments == 3 && stats.compares == 0);
+        VSTEST_CHECK((replay == std::vector<int>{9, 5, 2, 7, 4, 1, 8, 3}));
     }
 }
 

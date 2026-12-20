@@ -151,6 +151,7 @@ void App::Render(Graphics& g) {
                 case StepType::Access:       opColor = Rgb(pal::Cyan); break;
                 case StepType::Assign:       opColor = Rgb(pal::Violet); break;
                 case StepType::Swap:         opColor = Rgb(pal::Green); break;
+                case StepType::DebugPause:   opColor = Rgb(pal::Amber); break;
             }
         }
         c.opColor = opColor;
