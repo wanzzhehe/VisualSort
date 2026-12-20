@@ -68,6 +68,8 @@ App::~App() {
     }
     for (int slot = 0; slot < 2; ++slot) {
         externalEditActive_[slot] = false;
+        importedScriptPath_[slot].clear();
+        importedScriptLastUtf8_[slot].clear();
         if (!externalEditPath_[slot].empty()) {
             DeleteFileW(externalEditPath_[slot].c_str());
             externalEditPath_[slot].clear();

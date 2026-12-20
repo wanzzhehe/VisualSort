@@ -152,6 +152,7 @@ void App::ApplyAlgorithmChoice(int index) {
 
 void App::ApplySortPresetChoice(int index) {
     CancelExternalEdit(false);
+    ClearImportedScriptWatch(false);
     jsPreset_ = index;
     sortScriptDisplayName_.clear();
     fileIoError_.clear();
@@ -164,6 +165,7 @@ void App::ApplySortPresetChoice(int index) {
 
 void App::ApplyGeneratorPresetChoice(int index) {
     CancelExternalEdit(true);
+    ClearImportedScriptWatch(true);
     genPreset_ = index;
     genScriptDisplayName_.clear();
     generatorBaseDir_.clear();

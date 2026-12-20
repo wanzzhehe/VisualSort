@@ -264,7 +264,8 @@ void App::HandleExportDialog() {
 }
 
 void App::UpdateExternalEditTimer() {
-    const bool anyActive = externalEditActive_[0] || externalEditActive_[1];
+    const bool anyActive = externalEditActive_[0] || externalEditActive_[1] ||
+                           !importedScriptPath_[0].empty() || !importedScriptPath_[1].empty();
     if (anyActive && !externalEditTimerOn_ && hwnd_) {
         SetTimer(hwnd_, kTimerExternalEdit, 400, nullptr);
         externalEditTimerOn_ = true;
@@ -280,6 +281,58 @@ void App::CancelExternalEdit(bool generator) {
     externalEditActive_[slot] = false;
     externalEditLastUtf8_[slot].clear();
     UpdateExternalEditTimer();
+}
+
+void App::ClearImportedScriptWatch(bool generator) {
+    const int slot = generator ? 1 : 0;
+    if (importedScriptPath_[slot].empty()) return;
+    importedScriptPath_[slot].clear();
+    importedScriptLastUtf8_[slot].clear();
+    UpdateExternalEditTimer();
+}
+
+void App::PollImportedScripts() {
+    bool changed = false;
+    for (int slot = 0; slot < 2; ++slot) {
+        if (importedScriptPath_[slot].empty()) continue;
+        std::string content;
+        std::wstring error;
+        // A transient read failure can happen while an editor saves the file;
+        // retry on the next poll tick.
+        if (!ReadTextFileUtf8(importedScriptPath_[slot], 512 * 1024, content, error)) continue;
+        if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF &&
+            static_cast<unsigned char>(content[1]) == 0xBB &&
+            static_cast<unsigned char>(content[2]) == 0xBF) {
+            content.erase(0, 3);
+        }
+        if (content == importedScriptLastUtf8_[slot]) continue;
+        importedScriptLastUtf8_[slot] = content;
+        const std::wstring text = Utf8ToWide(content);
+        if (slot == 1) {
+            genEditor_.SetText(text);
+            genEditor_.ClearErrorLine();
+            genPreset_ = -1;
+            generatorError_.clear();
+            fileIoError_.clear();
+            if (cfg_.distribution == Distribution::CustomJavaScript) {
+                RegenerateCurrent();
+            } else {
+                Redraw();
+            }
+        } else {
+            sortEditor_.SetText(text);
+            sortEditor_.ClearErrorLine();
+            jsPreset_ = -1;
+            fileIoError_.clear();
+            MarkAlgorithmChanged();
+            Redraw();
+        }
+        changed = true;
+    }
+    if (changed) {
+        fullRedrawPending_ = true;
+        Redraw();
+    }
 }
 
 void App::ApplyExternalScriptText(bool generator, const std::wstring& text) {
@@ -309,6 +362,7 @@ void App::ApplyExternalScriptText(bool generator, const std::wstring& text) {
 }
 
 void App::PollExternalEdits() {
+    PollImportedScripts();
     bool anyActive = false;
     bool changed = false;
     for (int slot = 0; slot < 2; ++slot) {
@@ -435,6 +489,10 @@ void App::ImportScriptFile(const std::wstring& path) {
     }
     const std::wstring text = Utf8ToWide(content);
     const std::wstring name = FileNameOf(fullPath);
+    const int watchSlot = activeTab_ == SideTab::JsGenerator ? 1 : 0;
+    importedScriptPath_[watchSlot] = fullPath;
+    importedScriptLastUtf8_[watchSlot] = content;
+    UpdateExternalEditTimer();
 
     if (activeTab_ == SideTab::JsGenerator) {
         genPreset_ = -1;

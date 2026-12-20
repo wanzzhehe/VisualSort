@@ -49,6 +49,7 @@ void App::UnfocusEditor() {
 void App::NotifySortScriptEdited() {
     if (activeTab_ != SideTab::JsSort) return;
     CancelExternalEdit(false);
+    ClearImportedScriptWatch(false);
     // Once manually edited, the script is no longer an unmodified preset or file.
     jsPreset_ = -1;
     sortScriptDisplayName_.clear();
@@ -64,6 +65,7 @@ void App::NotifySortScriptEdited() {
 void App::NotifyGeneratorScriptEdited() {
     if (activeTab_ != SideTab::JsGenerator) return;
     CancelExternalEdit(true);
+    ClearImportedScriptWatch(true);
     // Keep generatorBaseDir_ (relative readFile() base) but drop the preset/file label.
     genPreset_ = -1;
     genScriptDisplayName_.clear();

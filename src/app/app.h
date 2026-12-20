@@ -169,6 +169,8 @@ private:
     void PollExternalEdits();
     void ApplyExternalScriptText(bool generator, const std::wstring& text);
     void CancelExternalEdit(bool generator);
+    void ClearImportedScriptWatch(bool generator);
+    void PollImportedScripts();
     void UpdateExternalEditTimer();
     void ImportScriptFile(const std::wstring& path);
     void ExportScriptFile(const std::wstring& path);
@@ -237,6 +239,9 @@ private:
     bool externalEditActive_[2] = {false, false};
     std::wstring externalEditPath_[2];
     std::string externalEditLastUtf8_[2];
+    // Imported external script files monitored for on-disk changes: same slots.
+    std::wstring importedScriptPath_[2];
+    std::string importedScriptLastUtf8_[2];
     bool externalEditTimerOn_ = false;
 
     // Playback
