@@ -669,8 +669,12 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         const int heightPx =
             std::clamp(static_cast<int>(std::lround(exactHeightPx)), minHeightPx, maxHeightPx);
         const int barTopPx = bottomPx - heightPx;
-        const int leftPx = static_cast<int>(std::lround(bars.LeftPx(i)));
-        const int drawBarWidthPx = barWPx;
+        const int leftPx = static_cast<int>(bars.LeftPx(i));
+        int drawBarWidthPx = barWPx;
+        if (bars.dense) {
+            const int rightPx = static_cast<int>(bars.RightPx(i));
+            drawBarWidthPx = std::max(1, rightPx - leftPx);
+        }
 
         const Color body = Mix(topColor, bottomColor, 0.42f);
         if (roundedBars && radiusPx > 0) {
