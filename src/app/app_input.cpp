@@ -216,7 +216,7 @@ void App::OnMouseMove(float x, float y) {
     const ChartGeom geom = GetChartGeom();
     const int dataCount = static_cast<int>(currentData_.size());
     if (dataCount > 0 && y >= geom.laneTop && y <= geom.barsBottom + 26.0f) {
-        // Hover mapping follows the exact same integer bar/gap pattern as the chart.
+        // Hover mapping follows the exact same bar/gap layout as the chart.
         const ui::ChartBarLayout barLayout =
             ui::ComputeChartBarLayout(geom.plotLeft, geom.plotRight, dataCount, dpiScale_);
         const int idx = barLayout.IndexAtLogicalX(x);

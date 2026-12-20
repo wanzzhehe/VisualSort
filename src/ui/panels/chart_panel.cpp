@@ -580,10 +580,17 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         Color color;
         std::vector<Rect> rects;
     };
+    struct FloatRectBatch {
+        Color color;
+        std::vector<RectF> rects;
+    };
     std::vector<RectBatch> bodyBatches;
     std::vector<RectBatch> capBatches;
+    std::vector<FloatRectBatch> aaBatches;
     bodyBatches.reserve(8);
     capBatches.reserve(8);
+    aaBatches.reserve(8);
+    const bool thinBars = bars.barPx <= 2;
     auto addRect = [](std::vector<RectBatch>& batches, const Color& color, const Rect& rect) {
         for (RectBatch& batch : batches) {
             if (batch.color.GetValue() == color.GetValue()) {
@@ -592,6 +599,19 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
             }
         }
         RectBatch batch;
+        batch.color = color;
+        batch.rects.reserve(64);
+        batch.rects.push_back(rect);
+        batches.push_back(std::move(batch));
+    };
+    auto addFloatRect = [](std::vector<FloatRectBatch>& batches, const Color& color, const RectF& rect) {
+        for (FloatRectBatch& batch : batches) {
+            if (batch.color.GetValue() == color.GetValue()) {
+                batch.rects.push_back(rect);
+                return;
+            }
+        }
+        FloatRectBatch batch;
         batch.color = color;
         batch.rects.reserve(64);
         batch.rects.push_back(rect);
@@ -656,23 +676,20 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
 
         float height = (value / maxValue) * geom.maxBarHeight;
         // Low-density charts keep a comfortable 3px minimum so short bars stay
-        // legible. In dense layouts (1px columns) that minimum would visibly
-        // inflate small values into a tall plateau near the baseline, so use a
-        // single device pixel there instead.
+        // legible. Thin bars (1-2px columns, e.g. N = 500 / 1000) use a single
+        // device pixel instead so small values do not form a flat plateau.
         const float minHeightLogical =
-            bars.dense ? (value > 0.0f ? 1.0f / scale : 0.0f)
-                       : (value > 0.0f ? 3.0f : 1.5f);
+            thinBars ? (value > 0.0f ? 1.0f / scale : 0.0f)
+                     : (value > 0.0f ? 3.0f : 1.5f);
         height = std::clamp(height, minHeightLogical, geom.maxBarHeight);
-        const int minHeightPx = bars.dense ? 0 : 2;
+        const int minHeightPx = thinBars ? 0 : 2;
+        const float exactHeightPx =
+            std::clamp(height * scale, static_cast<float>(minHeightPx), static_cast<float>(maxHeightPx));
         const int heightPx =
-            std::clamp(static_cast<int>(std::lround(height * scale)), minHeightPx, maxHeightPx);
+            std::clamp(static_cast<int>(std::lround(exactHeightPx)), minHeightPx, maxHeightPx);
         const int barTopPx = bottomPx - heightPx;
-        const int leftPx = static_cast<int>(bars.LeftPx(i));
-        int drawBarWidthPx = barWPx;
-        if (bars.dense) {
-            const int rightPx = static_cast<int>(bars.RightPx(i));
-            drawBarWidthPx = std::max(1, rightPx - leftPx);
-        }
+        const int leftPx = static_cast<int>(std::lround(bars.LeftPx(i)));
+        const int drawBarWidthPx = barWPx;
 
         const Color body = Mix(topColor, bottomColor, 0.42f);
         if (roundedBars && radiusPx > 0) {
@@ -682,6 +699,13 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
             }
             const bool hasBand = (heightPx > radiusPx + 3);
             spriteDraws.push_back(SpriteDraw{leftPx, barTopPx, cornerH, body, hasBand});
+        } else if (thinBars) {
+            // Fractional-height bars filled as an anti-aliased path smooth the
+            // stepped top edge of dense / medium-density charts.
+            const float top = static_cast<float>(bottomPx) - exactHeightPx;
+            addFloatRect(aaBatches, body,
+                         RectF(static_cast<float>(leftPx), top, static_cast<float>(drawBarWidthPx),
+                               exactHeightPx));
         } else {
             addRect(bodyBatches, body, Rect(leftPx, barTopPx, drawBarWidthPx, heightPx));
             if (heightPx > 9) {
@@ -721,6 +745,17 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         for (const RectBatch& batch : capBatches) {
             SolidBrush brush(batch.color);
             g.FillRectangles(&brush, batch.rects.data(), static_cast<INT>(batch.rects.size()));
+        }
+        if (!aaBatches.empty()) {
+            g.SetSmoothingMode(SmoothingModeAntiAlias);
+            for (const FloatRectBatch& batch : aaBatches) {
+                GraphicsPath path;
+                path.SetFillMode(FillModeWinding);
+                for (const RectF& rect : batch.rects) path.AddRectangle(rect);
+                SolidBrush brush(batch.color);
+                g.FillPath(&brush, &path);
+            }
+            g.SetSmoothingMode(SmoothingModeNone);
         }
         // Baseline in device pixels, aligned with the snapped bar bottoms.
         SolidBrush baseBrush(Rgb(0x2E4062));
