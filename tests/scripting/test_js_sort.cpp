@@ -30,14 +30,13 @@ void VerifySortRun(const std::string& label, const RunResult& run, const std::ve
     }
 
     std::vector<int> replay = initial;
-    std::vector<unsigned char> marks(initial.size(), 0);
     SortStats stats;
     bool indexesInRange = true;
     for (const Step& step : run.steps) {
         if (step.type == StepType::CompareValues) continue;
         indexesInRange = indexesInRange && step.i >= rangeL && step.i <= rangeR;
         if (step.j != kNoStepIndex) indexesInRange = indexesInRange && step.j >= rangeL && step.j <= rangeR;
-        ApplyStep(step, replay, &marks, stats);
+        ApplyStep(step, replay, stats);
     }
     VSTEST_CHECK_MSG(indexesInRange, label + ": step index escaped the sorting range");
     VSTEST_CHECK_MSG(replay == run.finalData, label + ": replay differs from finalData");
@@ -111,7 +110,7 @@ void TestApiCounters() {
     VSTEST_CHECK_MSG(counters.ok, counters.error);
     std::vector<int> replay = data;
     SortStats stats;
-    for (const Step& s : counters.steps) ApplyStep(s, replay, nullptr, stats);
+    for (const Step& s : counters.steps) ApplyStep(s, replay, stats);
     VSTEST_CHECK(stats.compares == 2);
     VSTEST_CHECK(stats.accesses == 6);
     VSTEST_CHECK(stats.assignments == 3);
@@ -133,7 +132,7 @@ void TestApiCounters() {
     VSTEST_CHECK_MSG(compareValue.ok, compareValue.error);
     std::vector<int> untouched = data;
     SortStats cvStats;
-    for (const Step& s : compareValue.steps) ApplyStep(s, untouched, nullptr, cvStats);
+    for (const Step& s : compareValue.steps) ApplyStep(s, untouched, cvStats);
     VSTEST_CHECK(cvStats.compares == 6);
     VSTEST_CHECK(cvStats.accesses == 6);
     VSTEST_CHECK(cvStats.assignments == 0);

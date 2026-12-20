@@ -38,7 +38,6 @@ constexpr unsigned Accent = 0x6D8BFF;
 constexpr unsigned AccentBright = 0x94ADFF;
 constexpr unsigned AccentDeep = 0x4466F5;
 constexpr unsigned Cyan = 0x4DD9FF;
-constexpr unsigned Lime = 0xA3E635;
 constexpr unsigned Amber = 0xFFC857;
 constexpr unsigned Orange = 0xFB923C;
 constexpr unsigned Violet = 0xC084FC;
@@ -63,8 +62,6 @@ constexpr unsigned BarDimTop = 0x30405F;
 constexpr unsigned BarDimBottom = 0x202C47;
 constexpr unsigned BarTealTop = 0x3FE0CC;
 constexpr unsigned BarTealBottom = 0x119E92;
-constexpr unsigned BarVerifyTop = 0xB8F25C;
-constexpr unsigned BarVerifyBottom = 0x4F9F1C;
 constexpr unsigned BarWrongTop = 0xFF7B7B;
 constexpr unsigned BarWrongBottom = 0xB32636;
 }  // namespace pal

@@ -96,7 +96,7 @@ void App::Render(Graphics& g) {
         c.data = &currentData_;
         c.animFrom = &animFrom_;
         c.animTo = &animTo_;
-        c.sortedMarks = &sortedMarks_;
+        c.verifyMarks = &verifyMarks_;
         c.rangeL = rangeL_;
         c.rangeR = rangeR_;
         c.valueMin = cfg_.valueMin;
@@ -139,9 +139,9 @@ void App::Render(Graphics& g) {
             opColor = Rgb(pal::Red);
         } else if (state_ == PlayState::Completed) {
             if (verifying_) {
-                opColor = Rgb(pal::Lime);
+                opColor = Rgb(pal::Teal);
             } else {
-                opColor = finalSorted_ ? Rgb(pal::Lime) : Rgb(pal::Red);
+                opColor = finalSorted_ ? Rgb(pal::Teal) : Rgb(pal::Red);
             }
         } else if (hasActiveStep_) {
             switch (activeStep_.type) {
@@ -151,7 +151,6 @@ void App::Render(Graphics& g) {
                 case StepType::Access:       opColor = Rgb(pal::Cyan); break;
                 case StepType::Assign:       opColor = Rgb(pal::Violet); break;
                 case StepType::Swap:         opColor = Rgb(pal::Green); break;
-                case StepType::MarkSorted:   opColor = Rgb(pal::Teal); break;
             }
         }
         c.opColor = opColor;
@@ -254,12 +253,10 @@ void App::Render(Graphics& g) {
                             std::to_wstring(currentData_[static_cast<std::size_t>(idx)]);
         if (idx < rangeL_ || idx > rangeR_) {
             text += L"  ·  排序范围外";
-        } else if (sortedMarks_[static_cast<std::size_t>(idx)] == 3) {
-            text += L"  ·  位置错误";
-        } else if (sortedMarks_[static_cast<std::size_t>(idx)] == 2) {
+        } else if (verifyMarks_[static_cast<std::size_t>(idx)] == 2) {
+            text += L"  ·  位置或数值错误";
+        } else if (verifyMarks_[static_cast<std::size_t>(idx)] == 1) {
             text += L"  ·  已校验";
-        } else if (sortedMarks_[static_cast<std::size_t>(idx)] == 1) {
-            text += L"  ·  已就位";
         }
         model.tooltip.visible = true;
         model.tooltip.text = std::move(text);

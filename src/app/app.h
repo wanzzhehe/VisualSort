@@ -256,7 +256,7 @@ private:
     std::vector<int> currentData_;
     std::vector<float> animFrom_;
     std::vector<float> animTo_;
-    std::vector<unsigned char> sortedMarks_;
+    std::vector<unsigned char> verifyMarks_;
     SortStats stats_;
     bool hasActiveStep_ = false;
     Step activeStep_;

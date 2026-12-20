@@ -33,11 +33,10 @@ void TestRecorderOperations() {
         VSTEST_CHECK(rec.get(1) == 9);
         rec.set(1, 2);
         rec.swap(0, 1);
-        rec.markSorted(0);
         VSTEST_CHECK(rec.compareValues(3, 4) < 0);
     }
 
-    VSTEST_CHECK(steps.size() == 8);
+    VSTEST_CHECK(steps.size() == 7);
     VSTEST_CHECK(steps[0].type == StepType::Compare && steps[0].i == 0 && steps[0].j == 2);
     VSTEST_CHECK(steps[1].type == StepType::CompareValue && steps[1].i == 1 && steps[1].j == kNoStepIndex);
     VSTEST_CHECK(std::fabs(steps[1].number - 9.0) < 1e-12);
@@ -45,19 +44,16 @@ void TestRecorderOperations() {
     VSTEST_CHECK(steps[3].type == StepType::Access && steps[3].i == 1);
     VSTEST_CHECK(steps[4].type == StepType::Assign && steps[4].value == 2);
     VSTEST_CHECK(steps[5].type == StepType::Swap && steps[5].i == 0 && steps[5].j == 1);
-    VSTEST_CHECK(steps[6].type == StepType::MarkSorted && steps[6].i == 0);
-    VSTEST_CHECK(steps[7].type == StepType::CompareValues && steps[7].value == 3 && steps[7].value2 == 4);
+    VSTEST_CHECK(steps[6].type == StepType::CompareValues && steps[6].value == 3 && steps[6].value2 == 4);
 
     std::vector<int> replay = data;
-    std::vector<unsigned char> marks(8, 0);
     SortStats stats;
-    for (const Step& s : steps) ApplyStep(s, replay, &marks, stats);
+    for (const Step& s : steps) ApplyStep(s, replay, stats);
 
     VSTEST_CHECK(stats.compares == 4);     // compare + 2x CompareValue + CompareValues
     VSTEST_CHECK(stats.accesses == 7);     // compare(2) + 2x CompareValue(2) + get(1) + swap(2)
     VSTEST_CHECK(stats.assignments == 3);  // set(1) + swap(2)
     VSTEST_CHECK(stats.swaps == 1);
-    VSTEST_CHECK(marks[0] == 1);
     VSTEST_CHECK((replay == std::vector<int>{2, 5, 2, 7, 4, 1, 8, 3}));
     VSTEST_CHECK(replay == buf);
 }
@@ -130,9 +126,8 @@ void TestCompactStepPayload() {
     VSTEST_CHECK(steps[1].value == kMaxStepValue && steps[1].value2 == 0);
 
     std::vector<int> replay = std::vector<int>(kMaxSize, 1);
-    std::vector<unsigned char> marks(static_cast<std::size_t>(kMaxSize), 0);
     SortStats stats;
-    for (const Step& step : steps) ApplyStep(step, replay, &marks, stats);
+    for (const Step& step : steps) ApplyStep(step, replay, stats);
     VSTEST_CHECK(replay[static_cast<std::size_t>(kMaxSize - 1)] == kMaxStepValue);
 
     auto expectSortError = [](auto&& fn) {

@@ -52,8 +52,7 @@ enum class StepType : std::uint8_t {
     CompareValue,   // compare one array member with a scalar value (reads one member)
     Access,         // read one array member
     Assign,         // write one array member
-    Swap,           // exchange two array members
-    MarkSorted      // mark an index as finalised (no counter changes)
+    Swap            // exchange two array members
 };
 
 // Compact step payload: every valid index fits in uint16_t (max size 1000),

@@ -27,7 +27,7 @@ struct ChartModel {
     const std::vector<int>* data = nullptr;
     const std::vector<float>* animFrom = nullptr;
     const std::vector<float>* animTo = nullptr;
-    const std::vector<unsigned char>* sortedMarks = nullptr;
+    const std::vector<unsigned char>* verifyMarks = nullptr;
     int rangeL = 0;
     int rangeR = 0;
     int valueMin = 1;

@@ -27,14 +27,13 @@ void VerifyRun(const std::string& label, const RunResult& run, const std::vector
     }
 
     std::vector<int> replay = initial;
-    std::vector<unsigned char> marks(initial.size(), 0);
     SortStats stats;
     bool indexesInRange = true;
     for (const Step& step : run.steps) {
         if (step.type == StepType::CompareValues) continue;
         indexesInRange = indexesInRange && step.i >= rangeL && step.i <= rangeR;
         if (step.j != kNoStepIndex) indexesInRange = indexesInRange && step.j >= rangeL && step.j <= rangeR;
-        ApplyStep(step, replay, &marks, stats);
+        ApplyStep(step, replay, stats);
     }
     VSTEST_CHECK_MSG(indexesInRange, label + ": step index escaped the sorting range");
     VSTEST_CHECK_MSG(replay == run.finalData, label + ": replay differs from finalData");
@@ -78,7 +77,7 @@ void TestCountingSortSemantics() {
     VSTEST_CHECK(run.ok && !run.steps.empty());
     std::vector<int> replay = data;
     SortStats stats;
-    for (const Step& step : run.steps) ApplyStep(step, replay, nullptr, stats);
+    for (const Step& step : run.steps) ApplyStep(step, replay, stats);
     VSTEST_CHECK(stats.compares <= 2 * 29);
     VSTEST_CHECK(stats.assignments == 30);
 }

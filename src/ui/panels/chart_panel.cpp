@@ -433,10 +433,10 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
     } else if (model.state == PlayState::Completed) {
         if (model.verifying) {
             badgeText = L"校验中";
-            badgeColor = Rgb(pal::Lime);
+            badgeColor = Rgb(pal::Teal);
         } else if (model.finalSorted) {
             badgeText = L"校验通过";
-            badgeColor = Rgb(pal::Lime);
+            badgeColor = Rgb(pal::Teal);
         } else {
             badgeText = L"校验失败";
             badgeColor = Rgb(pal::Red);
@@ -475,12 +475,12 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         const wchar_t* label;
         Color color;
     };
-    const LegendItem legend[6] = {{L"比较", Rgb(pal::Amber)},  {L"访问", Rgb(pal::Cyan)},
+    const LegendItem legend[5] = {{L"比较", Rgb(pal::Amber)},  {L"访问", Rgb(pal::Cyan)},
                                   {L"赋值", Rgb(pal::Violet)}, {L"交换", Rgb(pal::Green)},
-                                  {L"就位", Rgb(pal::Teal)},   {L"校验", Rgb(pal::Lime)}};
+                                  {L"校验", Rgb(pal::Teal)}};
     float legendX = right;
     const float legendY = top + 80.0f;
-    for (int i = 5; i >= 0; --i) {
+    for (int i = 4; i >= 0; --i) {
         const float tw = MeasureTextWidth(g, legend[i].label, fonts.legend);
         const float itemW = 9.0f + 5.0f + tw;
         legendX -= itemW;
@@ -559,8 +559,7 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
     if (roundedBars && radiusPx > 0) {
         static const unsigned kTopColors[] = {
             pal::BarBlueTop, pal::BarTealTop, pal::BarDimTop, 0xFFD166, 0xFF9F5A,
-            0x5FDBFF,        0xD6A2FF,       0x5DE795,       pal::BarVerifyTop,
-            pal::BarWrongTop,
+            0x5FDBFF,        0xD6A2FF,       0x5DE795,       pal::BarWrongTop,
         };
         static const unsigned kBottomColors[] = {
             pal::BarBlueBottom, pal::BarTealBottom, pal::BarDimBottom,
@@ -635,18 +634,15 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         Color bottomColor;
         const bool highlighted = HighlightForIndex(model, i, topColor, bottomColor);
         const bool inRange = (i >= rangeL && i <= rangeR);
-        const unsigned char sortedMark = (model.sortedMarks && i < static_cast<int>(model.sortedMarks->size()))
-                                             ? (*model.sortedMarks)[static_cast<std::size_t>(i)]
+        const unsigned char verifyMark = (model.verifyMarks && i < static_cast<int>(model.verifyMarks->size()))
+                                             ? (*model.verifyMarks)[static_cast<std::size_t>(i)]
                                              : 0;
-        const bool sorted = sortedMark != 0;
+        const bool verified = verifyMark != 0;
         if (!highlighted) {
-            if (sortedMark == 3) {
+            if (verifyMark == 2) {
                 topColor = Rgb(pal::BarWrongTop);
                 bottomColor = Rgb(pal::BarWrongBottom);
-            } else if (sortedMark == 2) {
-                topColor = Rgb(pal::BarVerifyTop);
-                bottomColor = Rgb(pal::BarVerifyBottom);
-            } else if (sortedMark == 1) {
+            } else if (verifyMark == 1) {
                 topColor = Rgb(pal::BarTealTop);
                 bottomColor = Rgb(pal::BarTealBottom);
             } else if (inRange) {
@@ -698,7 +694,8 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
 
         if (geom.showValues) {
             const Color labelColor = highlighted ? Lighten(topColor, 0.15f)
-                                     : sorted ? Rgb(0x9CEEE5)
+                                     : verifyMark == 2 ? Rgb(0xFFB9B9)
+                                     : verified ? Rgb(0x9CEEE5)
                                      : inRange ? Rgb(0xBACAE5)
                                                : Rgb(0x5C6D8D);
             const float centerLogical = bars.CenterLogical(i);

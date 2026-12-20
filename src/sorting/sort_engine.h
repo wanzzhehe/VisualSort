@@ -44,7 +44,6 @@ public:
     // Counts one comparison and one access (only a[index] is read).
     int compareValue(int index, double value);
     void swap(int a, int b);
-    void markSorted(int index);
     // Compares two temporary (non-array) values and counts one comparison.
     int compareValues(int lhs, int rhs);
 
@@ -74,10 +73,8 @@ struct RunResult {
 RunResult RunBuiltin(BuiltinAlgorithm algorithm, const std::vector<int>& initialData,
                      int rangeL, int rangeR, std::size_t maxSteps = kDefaultMaxSteps);
 
-// Applies one recorded step to `data`, updating cumulative statistics and
-// (optionally) the per-index "sorted" decoration.
-void ApplyStep(const Step& step, std::vector<int>& data, std::vector<unsigned char>* sortedMarks,
-               SortStats& stats);
+// Applies one recorded step to `data`, updating cumulative statistics.
+void ApplyStep(const Step& step, std::vector<int>& data, SortStats& stats);
 
 bool IsRangeSorted(const std::vector<int>& data, int rangeL, int rangeR);
 

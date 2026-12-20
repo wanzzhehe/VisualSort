@@ -97,11 +97,6 @@ void Recorder::swap(int a, int b) {
     }
 }
 
-void Recorder::markSorted(int index) {
-    CheckIndex(index);
-    Push(Step{StepType::MarkSorted, StepIndex(ToGlobal(index)), kNoStepIndex, 0, 0, 0.0});
-}
-
 int Recorder::compareValues(int lhs, int rhs) {
     if (lhs < 0 || lhs > kMaxStepValue || rhs < 0 || rhs > kMaxStepValue) {
         throw SortError("比较的临时数值超出 uint16_t 范围 (0..65535)");
@@ -114,8 +109,7 @@ int Recorder::compareValues(int lhs, int rhs) {
 // Replay / statistics
 // ---------------------------------------------------------------------------
 
-void ApplyStep(const Step& step, std::vector<int>& data, std::vector<unsigned char>* sortedMarks,
-               SortStats& stats) {
+void ApplyStep(const Step& step, std::vector<int>& data, SortStats& stats) {
     const int n = static_cast<int>(data.size());
     auto valid = [n](int idx) { return idx >= 0 && idx < n; };
 
@@ -142,9 +136,6 @@ void ApplyStep(const Step& step, std::vector<int>& data, std::vector<unsigned ch
             stats.assignments += 1;
             if (valid(step.i)) {
                 data[static_cast<std::size_t>(step.i)] = step.value;
-                if (sortedMarks && static_cast<std::size_t>(step.i) < sortedMarks->size()) {
-                    (*sortedMarks)[static_cast<std::size_t>(step.i)] = 0;
-                }
             }
             break;
 
@@ -155,21 +146,9 @@ void ApplyStep(const Step& step, std::vector<int>& data, std::vector<unsigned ch
             if (valid(step.i) && valid(step.j) && step.i != step.j) {
                 std::swap(data[static_cast<std::size_t>(step.i)],
                           data[static_cast<std::size_t>(step.j)]);
-                if (sortedMarks) {
-                    if (static_cast<std::size_t>(step.i) < sortedMarks->size())
-                        (*sortedMarks)[static_cast<std::size_t>(step.i)] = 0;
-                    if (static_cast<std::size_t>(step.j) < sortedMarks->size())
-                        (*sortedMarks)[static_cast<std::size_t>(step.j)] = 0;
-                }
             }
             break;
 
-        case StepType::MarkSorted:
-            if (sortedMarks && valid(step.i) &&
-                static_cast<std::size_t>(step.i) < sortedMarks->size()) {
-                (*sortedMarks)[static_cast<std::size_t>(step.i)] = 1;
-            }
-            break;
     }
 }
 
@@ -217,7 +196,6 @@ void SortBubble(Recorder& a) {
                 swapped = true;
             }
         }
-        a.markSorted(end);
         if (!swapped) break;
     }
 }
@@ -230,7 +208,6 @@ void SortSelection(Recorder& a) {
             if (a.compare(j, best) < 0) best = j;
         }
         if (best != i) a.swap(i, best);
-        a.markSorted(i);
     }
 }
 
@@ -300,11 +277,7 @@ void SortQuick(Recorder& a) {
     if (n <= 1) return;
 
     std::function<void(int, int)> quick = [&](int lo, int hi) {
-        if (lo > hi) return;
-        if (lo == hi) {
-            a.markSorted(lo);
-            return;
-        }
+        if (lo >= hi) return;
         int store = lo;
         for (int j = lo; j < hi; ++j) {
             if (a.compare(j, hi) <= 0) {
@@ -313,7 +286,6 @@ void SortQuick(Recorder& a) {
             }
         }
         if (store != hi) a.swap(store, hi);
-        a.markSorted(store);
         quick(lo, store - 1);
         quick(store + 1, hi);
     };
@@ -342,7 +314,6 @@ void SortHeap(Recorder& a) {
     }
     for (int end = n - 1; end > 0; --end) {
         a.swap(0, end);
-        a.markSorted(end);
         siftDown(0, end - 1);
     }
 }
@@ -373,7 +344,6 @@ void SortCounting(Recorder& a) {
         int& count = counts[static_cast<std::size_t>(value - minimum)];
         while (count > 0) {
             a.set(out, value);
-            a.markSorted(out);
             ++out;
             --count;
         }

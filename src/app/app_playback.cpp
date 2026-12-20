@@ -55,8 +55,6 @@ std::wstring DescribeStepText(const Step& s, const std::vector<int>& data) {
             if (s.i == s.j) return L"交换 " + at(s.i) + L"（与自身交换）";
             return L"交换 " + at(s.i) + L" = " + std::to_wstring(val(s.i)) + L"  ↔  " + at(s.j) + L" = " +
                    std::to_wstring(val(s.j));
-        case StepType::MarkSorted:
-            return L"标记 " + at(s.i) + L" 已就位";
     }
     return L"";
 }
@@ -71,7 +69,7 @@ void App::RewindPlayback(bool keepSteps) {
     stats_.reset();
     currentData_ = initialData_;
     const std::size_t n = initialData_.size();
-    sortedMarks_.assign(n, 0);
+    verifyMarks_.assign(n, 0);
     animFrom_.resize(n);
     animTo_.resize(n);
     for (std::size_t i = 0; i < n; ++i) {
@@ -127,7 +125,7 @@ bool App::PrepareSteps() {
         stepAccum_ = 0.0;
         stats_.reset();
         currentData_ = initialData_;
-        sortedMarks_.assign(initialData_.size(), 0);
+        verifyMarks_.assign(initialData_.size(), 0);
         animFrom_.resize(initialData_.size());
         animTo_.resize(initialData_.size());
         for (std::size_t i = 0; i < initialData_.size(); ++i) {
@@ -160,7 +158,7 @@ void App::ApplyStepForPlayback(const Step& step, std::chrono::steady_clock::time
         animFrom_[i] = animFrom_[i] + (animTo_[i] - animFrom_[i]) * eased;
     }
 
-    ApplyStep(step, currentData_, &sortedMarks_, stats_);
+    ApplyStep(step, currentData_, stats_);
     activeStep_ = step;
     hasActiveStep_ = true;
     activeOpText_ = DescribeStepText(step, currentData_);
@@ -202,8 +200,6 @@ void App::TriggerStepAudio(const Step& step) {
         case StepType::Swap:
             audio_.PlayPair(valueAt(step.i), valueAt(step.j), maxValue, 48);
             break;
-        case StepType::MarkSorted:
-            break;
     }
 }
 
@@ -214,7 +210,7 @@ void App::StartVerification() {
     verifyCount_ = last >= verifyFirst_ ? last - verifyFirst_ + 1 : 0;
     verifyVisited_ = 0;
     verifyWrongCount_ = 0;
-    sortedMarks_.assign(currentData_.size(), 0);
+    verifyMarks_.assign(currentData_.size(), 0);
     verifyWrongMarks_ = FindMisplacedIndices(currentData_, initialData_, rangeL_, rangeR_);
     for (int i = verifyFirst_; i <= last; ++i) {
         if (verifyWrongMarks_[static_cast<std::size_t>(i)]) ++verifyWrongCount_;
@@ -242,8 +238,8 @@ bool App::AdvanceVerification(std::chrono::steady_clock::time_point now) {
     int lastCheckedIndex = -1;
     while (verifyVisited_ < target) {
         const int index = verifyFirst_ + verifyVisited_;
-        if (index >= 0 && index < static_cast<int>(sortedMarks_.size())) {
-            sortedMarks_[static_cast<std::size_t>(index)] = 2;
+        if (index >= 0 && index < static_cast<int>(verifyMarks_.size())) {
+            verifyMarks_[static_cast<std::size_t>(index)] = 1;
             lastCheckedIndex = index;
         }
         ++verifyVisited_;
@@ -265,11 +261,11 @@ bool App::AdvanceVerification(std::chrono::steady_clock::time_point now) {
 void App::FinishVerification() {
     verifying_ = false;
     for (int i = verifyFirst_; i < verifyFirst_ + verifyCount_ &&
-                               i < static_cast<int>(sortedMarks_.size());
+                               i < static_cast<int>(verifyMarks_.size());
          ++i) {
         const bool wrong = i < static_cast<int>(verifyWrongMarks_.size()) &&
                            verifyWrongMarks_[static_cast<std::size_t>(i)] != 0;
-        sortedMarks_[static_cast<std::size_t>(i)] = wrong ? 3 : 2;
+        verifyMarks_[static_cast<std::size_t>(i)] = wrong ? 2 : 1;
     }
     finalSorted_ = (verifyWrongCount_ == 0);
     if (finalSorted_) {
@@ -456,7 +452,7 @@ void App::HandleSkipToEnd() {
     }
     const auto now = std::chrono::steady_clock::now();
     while (stepIndex_ < steps_.size()) {
-        ApplyStep(steps_[stepIndex_], currentData_, &sortedMarks_, stats_);
+        ApplyStep(steps_[stepIndex_], currentData_, stats_);
         ++stepIndex_;
     }
     animFrom_.resize(currentData_.size());

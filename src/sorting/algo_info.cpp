@@ -17,7 +17,7 @@ const AlgoInfo& GetAlgoInfo(BuiltinAlgorithm algorithm) {
         {L"归并排序", L"O(n log n)", L"O(n log n)", L"O(n log n)", L"O(n)", true,
          L"递归拆分区间，再借助临时缓冲区把两个有序子区间合并写回。读取计入访问，写回计入赋值，临时值的比较同样计入比较次数。"},
         {L"快速排序", L"O(n log n)", L"O(n log n)", L"O(n²)", L"O(log n)", false,
-         L"取区间末尾元素作为基准（Lomuto 分区），把小于等于基准的元素移到左侧，基准归位后递归处理左右区间。分区完成后基准位置会被标记为已就位。"},
+         L"取区间末尾元素作为基准（Lomuto 分区），把小于等于基准的元素移到左侧，基准归位后递归处理左右区间。"},
         {L"堆排序", L"O(n log n)", L"O(n log n)", L"O(n log n)", L"O(1)", false,
          L"先把数组原地调整为大顶堆，再反复把堆顶最大值交换到末尾并重建堆。无需额外数组，适合观察堆顶与末尾元素的交换。"},
         {L"计数排序", L"O(n + k)", L"O(n + k)", L"O(n + k)", L"O(k)", false,

@@ -49,7 +49,7 @@ App::App(HWND hwnd) : hwnd_(hwnd) {
 
     initialData_ = GenerateData(cfg_, rng_);
     currentData_ = initialData_;
-    sortedMarks_.assign(initialData_.size(), 0);
+    verifyMarks_.assign(initialData_.size(), 0);
     animFrom_.assign(initialData_.size(), 0.0f);
     animTo_.assign(initialData_.size(), 0.0f);
     for (std::size_t i = 0; i < initialData_.size(); ++i) {
