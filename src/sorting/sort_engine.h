@@ -82,9 +82,12 @@ void ApplyStep(const Step& step, std::vector<int>& data, std::vector<unsigned ch
 bool IsRangeSorted(const std::vector<int>& data, int rangeL, int rangeR);
 
 // Program-side verification: marks indices in [rangeL, rangeR] whose value
-// differs from the corresponding position in the sorted copy of the range.
-// Returned vector has the same size as `data` (1 = misplaced, 0 = correct or
-// outside the range).
-std::vector<unsigned char> FindMisplacedIndices(const std::vector<int>& data, int rangeL, int rangeR);
+// differs from the corresponding position in the sorted copy of the ORIGINAL
+// range from `reference`. This checks both ordering and that array members were
+// not modified/lost compared with the input data. Returned vector has the same
+// size as `data` (1 = misplaced/wrong value, 0 = correct or outside the range).
+std::vector<unsigned char> FindMisplacedIndices(const std::vector<int>& data,
+                                                const std::vector<int>& reference,
+                                                int rangeL, int rangeR);
 
 }  // namespace vs

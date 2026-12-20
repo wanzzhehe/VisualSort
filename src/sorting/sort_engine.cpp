@@ -183,10 +183,15 @@ bool IsRangeSorted(const std::vector<int>& data, int rangeL, int rangeR) {
     return true;
 }
 
-std::vector<unsigned char> FindMisplacedIndices(const std::vector<int>& data, int rangeL, int rangeR) {
+std::vector<unsigned char> FindMisplacedIndices(const std::vector<int>& data,
+                                                const std::vector<int>& reference,
+                                                int rangeL, int rangeR) {
     std::vector<unsigned char> misplaced(data.size(), 0);
-    if (rangeL < 0 || rangeR < rangeL || rangeR >= static_cast<int>(data.size())) return misplaced;
-    std::vector<int> expected(data.begin() + rangeL, data.begin() + rangeR + 1);
+    if (rangeL < 0 || rangeR < rangeL || rangeR >= static_cast<int>(data.size()) ||
+        rangeR >= static_cast<int>(reference.size())) {
+        return misplaced;
+    }
+    std::vector<int> expected(reference.begin() + rangeL, reference.begin() + rangeR + 1);
     std::sort(expected.begin(), expected.end());
     for (int i = rangeL; i <= rangeR; ++i) {
         if (data[static_cast<std::size_t>(i)] != expected[static_cast<std::size_t>(i - rangeL)]) {

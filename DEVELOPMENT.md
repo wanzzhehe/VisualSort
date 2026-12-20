@@ -41,7 +41,7 @@
 - 校验动画帧复用播放期间的保留后备缓冲快速路径，只重绘统计卡片、图表和播放条，进一步提升 `N = 1000` 等场景的校验遍历流畅度。
 
 ### 排序完成后的程序校验遍历
-- 算法步骤播放完成后不再直接以脚本标记作为最终结果，而是由程序对排序范围 `[L, R]` 生成排序副本并逐位置检查，得到独立的错误位置集合。
+- 算法步骤播放完成后不再直接以脚本标记作为最终结果，而是由程序对**原始数据**的排序范围 `[L, R]` 生成排序目标副本，再与当前结果逐位置比较，得到独立的错误位置集合；除大小顺序外，还会检测脚本是否修改、覆盖或丢失数组成员。
 - 移除 JS SortArray 的 `markSorted(i)` 方法（同时清理 JS 排序预设与外部示例中的调用），JS 脚本不能自行上报元素位置是否正确；`Recorder` 内部仍保留 MarkSorted 步骤用于内置算法过程提示，但不参与最终校验。
 - 校验阶段从左到右（低下标到高下标）按连续进度依次将柱体点亮为新的校验颜色（黄绿色），并在标题操作条显示校验进度；校验期间状态徽标显示“校验中”。
 - 遍历结束后，位置正确的元素保持校验颜色，位置错误的元素标红，状态徽标与操作条显示“校验失败”及错误元素数量；全部正确则显示“校验通过”。校验动画由帧循环驱动，`N = 1000` 时约 1.2 秒完成。
@@ -191,10 +191,10 @@ ctest --test-dir build --output-on-failure
 
 | 套件 | 目录 | 检查数 | 覆盖内容 |
 | --- | --- | ---: | --- |
-| `sorting.recorder` | `tests/sorting/test_recorder.cpp` | 67 | Recorder 操作、`CompareValue` 步骤负载、范围局部下标映射、计数口径、越界与步数上限、`uint16_t` 紧凑 Step 与 65535 数值边界、程序校验错误位置检测 |
+| `sorting.recorder` | `tests/sorting/test_recorder.cpp` | 72 | Recorder 操作、`CompareValue` 步骤负载、范围局部下标映射、计数口径、越界与步数上限、`uint16_t` 紧凑 Step 与 65535 数值边界、程序校验顺序与成员完整性检测 |
 | `sorting.builtin_algorithms` | `tests/sorting/test_builtin_algorithms.cpp` | 1528 | 8 种内置算法 × 多规模 / 多分布 / 子范围 / 单元素范围；回放一致性；计数排序口径；`N = 1000` 最大规模；步数上限 |
 | `data.distributions` | `tests/data/test_distributions.cpp` | 92 | 8 种内置分布（含 `N = 1000`）；确定性形状；单值域；规模裁剪；自定义分布守卫 |
 | `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 542 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println`、语法 / 运行时 / 步数 / 超时 |
 | `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println`、语法 / 运行时 / 超时错误 |
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱布局 / 无间隙密集回退、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
-| **合计** |  | **2485** | 6 个套件全部通过（`PASS VisualSort tests: 2485 / 2485 checks passed in 6 suites`） |
+| **合计** |  | **2490** | 6 个套件全部通过（`PASS VisualSort tests: 2490 / 2490 checks passed in 6 suites`） |

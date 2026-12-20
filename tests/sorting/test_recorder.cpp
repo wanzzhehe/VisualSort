@@ -162,31 +162,41 @@ void TestRangeSortedCheck() {
 }
 
 void TestFindMisplacedIndices() {
-    VSTEST_SECTION("FindMisplacedIndices identifies wrong positions independently of scripts");
+    VSTEST_SECTION("FindMisplacedIndices checks both order and member integrity");
     const std::vector<int> sorted = {1, 2, 3, 4};
-    const auto okMarks = FindMisplacedIndices(sorted, 0, 3);
+    const auto okMarks = FindMisplacedIndices(sorted, sorted, 0, 3);
     VSTEST_CHECK(okMarks.size() == sorted.size());
     bool anyWrong = false;
     for (unsigned char mark : okMarks) anyWrong = anyWrong || mark != 0;
     VSTEST_CHECK(!anyWrong);
 
     const std::vector<int> unsorted = {1, 3, 2, 4};
-    const auto marks = FindMisplacedIndices(unsorted, 0, 3);
+    const auto marks = FindMisplacedIndices(unsorted, sorted, 0, 3);
     VSTEST_CHECK(marks.size() == 4);
     VSTEST_CHECK(marks[0] == 0 && marks[1] == 1 && marks[2] == 1 && marks[3] == 0);
 
+    // A sorted result with modified or lost members must still fail verification.
+    const std::vector<int> wrongMembers = {1, 2, 2, 4};
+    const auto memberMarks = FindMisplacedIndices(wrongMembers, sorted, 0, 3);
+    VSTEST_CHECK(memberMarks[0] == 0 && memberMarks[1] == 0 && memberMarks[2] == 1 &&
+                 memberMarks[3] == 0);
+    const std::vector<int> allZero = {0, 0, 0, 0};
+    const auto zeroMarks = FindMisplacedIndices(allZero, sorted, 0, 3);
+    for (unsigned char mark : zeroMarks) VSTEST_CHECK(mark == 1);
+
     // Only positions inside [L, R] are checked, and outside entries stay clear.
+    const std::vector<int> partialRef = {9, 3, 1, 2, 0, 8};
     const std::vector<int> partial = {9, 3, 1, 2, 0, 8};
-    const auto partialMarks = FindMisplacedIndices(partial, 1, 3);
+    const auto partialMarks = FindMisplacedIndices(partial, partialRef, 1, 3);
     VSTEST_CHECK(partialMarks[0] == 0 && partialMarks[4] == 0 && partialMarks[5] == 0);
     VSTEST_CHECK(partialMarks[1] == 1 && partialMarks[2] == 1 && partialMarks[3] == 1);
 
-    // Duplicates are compared against the sorted range at each position.
+    // Duplicates are compared against the sorted original range at each position.
     const std::vector<int> duplicates = {2, 1, 1};
-    const auto dupMarks = FindMisplacedIndices(duplicates, 0, 2);
+    const auto dupMarks = FindMisplacedIndices(duplicates, duplicates, 0, 2);
     VSTEST_CHECK(dupMarks[0] == 1 && dupMarks[1] == 0 && dupMarks[2] == 1);
 
-    const auto invalid = FindMisplacedIndices(unsorted, 2, 1);
+    const auto invalid = FindMisplacedIndices(unsorted, sorted, 2, 1);
     VSTEST_CHECK(invalid.size() == unsorted.size());
     for (unsigned char mark : invalid) VSTEST_CHECK(mark == 0);
 }

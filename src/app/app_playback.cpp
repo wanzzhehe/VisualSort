@@ -215,7 +215,7 @@ void App::StartVerification() {
     verifyVisited_ = 0;
     verifyWrongCount_ = 0;
     sortedMarks_.assign(currentData_.size(), 0);
-    verifyWrongMarks_ = FindMisplacedIndices(currentData_, rangeL_, rangeR_);
+    verifyWrongMarks_ = FindMisplacedIndices(currentData_, initialData_, rangeL_, rangeR_);
     for (int i = verifyFirst_; i <= last; ++i) {
         if (verifyWrongMarks_[static_cast<std::size_t>(i)]) ++verifyWrongCount_;
     }
@@ -276,7 +276,7 @@ void App::FinishVerification() {
         statusDetail_ = L"排序完成 · 程序校验通过";
     } else {
         statusDetail_ = L"校验完成 · 发现 " + std::to_wstring(verifyWrongCount_) +
-                        L" 个元素位置错误";
+                        L" 个元素位置或数值错误（已标红）";
     }
 }
 
