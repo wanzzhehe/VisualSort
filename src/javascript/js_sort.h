@@ -12,6 +12,6 @@ namespace vs {
 // The script must define `sort(a)`; see README.md for the SortArray API.
 RunResult RunJavaScriptSort(const std::string& utf8Source, const std::vector<int>& initialData,
                             int rangeL, int rangeR, std::size_t maxSteps = kDefaultMaxSteps,
-                            int timeoutMs = kJsTimeoutMs, bool debugPauseEnabled = true);
+                            int timeoutMs = kJsTimeoutMs, bool debugPauseEnabled = false);
 
 }  // namespace vs

@@ -63,7 +63,7 @@
 - 在 QuickJS 的排序与数据生成器两个运行上下文中注册全局 `Debug` 对象及 `Debug.Print(...)`、`Debug.Println(...)`、`Debug.Pause()` 方法。
 - 参数按字符串转换并用空格拼接；`Debug.Print` 不附加换行，`Debug.Println` 追加 `\n`。输出到 `OutputDebugStringW`（前缀 `[VisualSort JS] `），并以原始文本流记录在运行结果的 `debugOutput` 字符串中；不产生排序步骤、不影响统计计数。
 - 排序脚本的 `Debug.Pause()` 通过 `Recorder::debugPause()` 在步骤序列中按调用顺序插入 `StepType::DebugPause` 标记（无统计计数、受最大步数上限约束）；数据生成器运行时的 `Debug.Pause()` 为空操作。
-- JS 排序页“超时(ms)”输入框右侧新增 `Debug.Pause` 开关（`SwitchChipWidget`，默认开启）。关闭时 `RunJavaScriptSort(..., debugPauseEnabled=false)` 让 `Debug.Pause()` 不记录标记；回放 / 单步遇到旧步骤中的暂停标记也会自动跳过继续执行。切换时设置 `algorithmChangePending_`，完成后的再次播放会按新开关重新录制步骤。
+- JS 排序页“超时(ms)”输入框右侧新增 `Debug.Pause` 开关（`SwitchChipWidget`，默认关闭）。开启时 `RunJavaScriptSort(..., debugPauseEnabled=true)` 让 `Debug.Pause()` 记录暂停标记并在回放 / 单步时暂停；关闭（默认）时 `Debug.Pause()` 不记录标记，回放 / 单步遇到旧步骤中的暂停标记也会自动跳过继续执行。`RunJavaScriptSort` 的 `debugPauseEnabled` 参数默认值同样为 `false`。切换时设置 `algorithmChangePending_`，完成后的再次播放会按新开关重新录制步骤。
 - 调整脚本限制行布局：缩小“最大步数”与“超时(ms)”标签和输入框宽度、把超时字段紧贴提示文字（间距由约 27px 缩至约 5px），并将侧栏最小宽度从 340 提升到 390 以保证开关不重叠。
 - 播放回放遇到 `StepType::DebugPause` 时在 `App::PumpAnimation()` 中直接跳过该标记并立刻将状态设为 `Paused`、清空待播放音频、中断当前帧剩余步骤，不覆盖上一步的 `activeStep_` / `activeOpText_` / 高亮动画，保持与单步暂停相同的上一步操作展示；单步执行遇到暂停标记同样只跳过标记并保持暂停。点击继续 / 单步从后续步骤恢复；若暂停标记位于末尾，继续时会进入校验流程；“直接完成”跳过暂停标记直接完成。
 - `App::HandleStep()` 单步应用完序列最后一个操作后不再调用 `FinishPlayback()`，而是保持 `Paused` 与最后一步高亮；再次点击继续或单步时才进入校验流程。
@@ -242,10 +242,10 @@ ctest --test-dir build --output-on-failure
 | `sorting.recorder` | `tests/sorting/test_recorder.cpp` | 75 | Recorder 操作、`CompareValue` 步骤负载、`Debug.Pause` 暂停标记、范围局部下标映射、计数口径、越界与步数上限、`uint16_t` 紧凑 Step 与 65535 数值边界、程序校验顺序与成员完整性检测 |
 | `sorting.builtin_algorithms` | `tests/sorting/test_builtin_algorithms.cpp` | 1528 | 8 种内置算法 × 多规模 / 多分布 / 子范围 / 单元素范围；回放一致性；计数排序口径；`N = 1000` 最大规模；步数上限 |
 | `data.distributions` | `tests/data/test_distributions.cpp` | 92 | 8 种内置分布（含 `N = 1000`）；确定性形状；单值域；规模裁剪；自定义分布守卫 |
-| `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 554 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println` / `Debug.Pause`（含禁用开关）、语法 / 运行时 / 步数 / 超时 |
+| `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 557 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println` / `Debug.Pause`（默认关闭与显式开启）、语法 / 运行时 / 步数 / 超时 |
 | `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println` / `Debug.Pause`、语法 / 运行时 / 超时错误 |
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
 | `ui.button_widget` | `tests/ui/test_button_widget.cpp` | 53 | `ButtonWidget` 按下 / 释放 / 点击回调协议、`Click()` 程序化激活、禁用与隐藏拦截、`OnHover` 进入 / 离开与弹出层抑制、`UiComponent::HitButton` 注册顺序与隐藏回退、`PlaybackPanel` 按钮回调与禁用联动 |
 | `ui.dropdown_widget` | `tests/ui/test_dropdown_widget.cpp` | 60 | `DropdownWidget` 自带项表 / 选中项 / 显示覆盖、弹层几何与底部上翻、条目命中与边距、悬停高亮变化检测、鼠标点击与键盘 Up / Down / Enter / Space / Esc 选择、无效 / 关外操作与触发按钮回调 |
 | `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 50 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调；滚轮滚动在每帧 `SetBounds` 下保持位置、上下滚动与夹取、尺寸变化重新夹取 |
-| **合计** |  | **2668** | 9 个套件全部通过（`PASS VisualSort tests: 2668 / 2668 checks passed in 9 suites`） |
+| **合计** |  | **2671** | 9 个套件全部通过（`PASS VisualSort tests: 2671 / 2671 checks passed in 9 suites`） |

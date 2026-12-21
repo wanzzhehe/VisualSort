@@ -87,7 +87,7 @@ struct ScriptModel {
     bool customGenerator = false;
     int scriptMaxSteps = 0;
     int scriptTimeoutMs = 0;
-    bool debugPauseEnabled = true;
+    bool debugPauseEnabled = false;
 };
 
 struct VolumeModel {

@@ -237,11 +237,23 @@ void TestJsLanguageFeatures() {
         VSTEST_CHECK(debugPrint.debugOutput == "a 8bc\n\nd");
     }
 
-    // Debug.Pause records an in-order pause marker without affecting counters.
+    // Debug.Pause is disabled by default: no pause marker is recorded unless
+    // the option is explicitly enabled.
+    auto debugPauseDefault = RunJavaScriptSort(
+        "function sort(a) { Debug.Pause(); a.swap(0, 1); }", data, 0, 7);
+    VSTEST_CHECK_MSG(debugPauseDefault.ok, debugPauseDefault.error);
+    if (debugPauseDefault.ok) {
+        VSTEST_CHECK(debugPauseDefault.steps.size() == 1);
+        if (!debugPauseDefault.steps.empty()) {
+            VSTEST_CHECK(debugPauseDefault.steps[0].type == StepType::Swap);
+        }
+    }
+
+    // Enabling Debug.Pause records an in-order pause marker without affecting counters.
     auto debugPause = RunJavaScriptSort(
         "function sort(a) { if (Debug.Pause() !== undefined) throw new Error('return'); a.swap(0, 1); "
         "Debug.Pause(); a.set(0, 9); }",
-        data, 0, 7);
+        data, 0, 7, kDefaultMaxSteps, kJsTimeoutMs, true);
     VSTEST_CHECK_MSG(debugPause.ok, debugPause.error);
     if (debugPause.ok) {
         VSTEST_CHECK(debugPause.steps.size() == 4);

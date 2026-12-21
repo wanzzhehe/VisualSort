@@ -20,7 +20,7 @@ struct JsRunContext {
     int timeoutMs = 0;
     bool limitHit = false;
     bool timedOut = false;
-    bool debugPauseEnabled = true;
+    bool debugPauseEnabled = false;
     std::string* debugOutput = nullptr;
 };
 
