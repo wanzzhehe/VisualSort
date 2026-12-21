@@ -179,8 +179,10 @@ private:
     void NotifySortScriptEdited();
     void NotifyGeneratorScriptEdited();
 
-    // Debug.Print / Debug.Println output popup.
+    // Debug.Print / Debug.Println / script-error output popup.
     void AppendDebugOutput(const std::string& utf8);
+    void AppendDebugError(const std::wstring& text);
+    void AppendDebugText(const std::wstring& text, bool error);
     int DebugTotalLineCount() const;
     int DebugVisibleLineCount() const;
 
@@ -286,7 +288,8 @@ private:
 
     // Debug output popup state.
     bool debugPopupVisible_ = false;
-    std::wstring debugText_;
+    std::vector<ui::DebugLine> debugLines_;
+    std::wstring lastDebugError_;  // suppresses repeated identical failures
     int debugScrollLines_ = 0;
     bool debugFollowTail_ = true;
 

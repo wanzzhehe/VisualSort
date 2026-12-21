@@ -123,6 +123,7 @@ bool App::PrepareSteps() {
     AppendDebugOutput(result.debugOutput);
 
     if (!result.ok) {
+        if (!result.error.empty()) AppendDebugError(Utf8ToWide(result.error));
         // Reset the run state exactly like a rewind, then mark the error.
         RewindPlayback(false);
         errorMessage_ = Utf8ToWide(result.error);

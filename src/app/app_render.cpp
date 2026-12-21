@@ -186,7 +186,7 @@ void App::Render(Graphics& g) {
     model.volume.dragging = volume_.Dragging();
 
     model.debug.visible = debugPopupVisible_;
-    model.debug.text = &debugText_;
+    model.debug.lines = &debugLines_;
     model.debug.scrollLines = debugScrollLines_;
     model.debug.followTail = debugFollowTail_;
 

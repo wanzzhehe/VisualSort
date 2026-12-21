@@ -4,6 +4,12 @@
 
 ## 开发记录
 
+### 脚本执行错误输出到调试窗口并红色高亮
+- `App` 的调试输出缓冲由单一 `debugText_` 改为 `std::vector<ui::DebugLine>`（每行文本 + `error` 标志）；`DebugModel` 改为暴露 `lines`，`DebugPopup::Render` 直接按行渲染而不再每帧拆分字符串。错误行使用 `pal::Red` 文字并叠加浅红行底色（`Rgb(pal::Red, 28)`），普通输出保持原色。
+- 新增 `App::AppendDebugText` / `AppendDebugError`：保持 `Debug.Print` 无换行拼接语义；错误输出强制另起一行并以普通空行结束，保证之后追加的普通输出不会被染红；仍按 200,000 字符裁剪并自动尾随滚动；连续相同的错误只记录一次（出现新的普通输出或不同错误后恢复显示）；清空按钮同时清除调试行与去重状态。
+- 接入点：`App::PrepareSteps`（JS 排序脚本失败）与 `App::GenerateDataFromConfig`（JS 数据生成器失败，覆盖点击生成、编辑实时重新生成、数据分布 / 规模切换等路径）在追加 `result.debugOutput` 之后调用 `AppendDebugError(Utf8ToWide(result.error))`。
+- 验证：UI 自动化截图确认排序脚本先 `Debug.Println("start")` 再 `throw new Error("boom")` 时，调试窗口显示白色 `start` 与红色错误及调用栈行；生成器抛出 `genfail` 时错误同样以红色高亮显示。
+
 ### 编辑器双击选词
 - 主窗口过程新增 `WM_LBUTTONDBLCLK` 转发 `App::OnLButtonDoubleClick`：仅当双击位于当前 JS 标签页的编辑器矩形内时生效（调试弹窗 / 下拉弹层打开时忽略），进入编辑器焦点并调用 `CodeEditor::MouseDoubleClick`。
 - `CodeEditor::MouseDoubleClick`：点击代码区时按实际字符宽度定位被点击字符，标识符 / 数字 / 非 ASCII 文本（如中文注释）按连续单词字符扩展到词边界后选中；标点等非单词字符只选中该字符；点击行尾之后仅移动光标；双击行号区选中整行。选区以单词起点为锚点并进入拖拽状态，按住继续移动可从单词起点扩展选择。

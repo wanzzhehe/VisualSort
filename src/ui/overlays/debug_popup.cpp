@@ -30,7 +30,7 @@ void DebugPopup::Update(const UiRenderContext& ctx) {
 
 void DebugPopup::Render(const UiRenderContext& ctx) const {
     const DebugModel& debug = ctx.model->debug;
-    if (!debug.visible || !debug.text) return;
+    if (!debug.visible || !debug.lines) return;
 
     Graphics& g = ctx.g;
     const Fonts& fonts = ctx.fonts;
@@ -60,19 +60,11 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
                          content.Width - 20.0f, content.Height - 2.0f * kTextInset);
     if (textRect.Width <= 0.0f || textRect.Height <= 0.0f) return;
 
-    std::vector<std::wstring> lines;
-    lines.emplace_back();
-    for (wchar_t ch : *debug.text) {
-        if (ch == L'\r') continue;
-        if (ch == L'\n') {
-            lines.emplace_back();
-        } else {
-            lines.back().push_back(ch);
-        }
-    }
-    const bool empty = debug.text->empty();
+    const std::vector<DebugLine>& lines = *debug.lines;
+    const bool empty = lines.empty() || (lines.size() == 1 && lines[0].text.empty());
+    const int lineCount = static_cast<int>(lines.size());
     const int visibleLines = std::max(1, static_cast<int>(std::floor(textRect.Height / kLineHeight)));
-    const int maxScroll = std::max(0, static_cast<int>(lines.size()) - visibleLines);
+    const int maxScroll = std::max(0, lineCount - visibleLines);
     const int startLine = debug.followTail
                               ? maxScroll
                               : std::clamp(debug.scrollLines, 0, maxScroll);
@@ -84,11 +76,18 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
                        RectF(textRect.X, textRect.Y, textRect.Width, kLineHeight),
                        Rgb(0x667795), StringAlignmentNear, StringAlignmentCenter);
     } else {
-        for (int row = 0; row < visibleLines && startLine + row < static_cast<int>(lines.size()); ++row) {
-            const std::wstring& line = lines[static_cast<std::size_t>(startLine + row)];
-            if (line.empty()) continue;
-            DrawTextExact(g, line, fonts.apiMono, textRect.X,
-                          textRect.Y + static_cast<float>(row) * kLineHeight, Rgb(0xD6E1F7));
+        for (int row = 0; row < visibleLines && startLine + row < lineCount; ++row) {
+            const DebugLine& line = lines[static_cast<std::size_t>(startLine + row)];
+            if (line.text.empty()) continue;
+            const float y = textRect.Y + static_cast<float>(row) * kLineHeight;
+            if (line.error) {
+                // Execution failures are highlighted with a red row tint and
+                // red text so they stand out from normal debug output.
+                SolidBrush bg(Rgb(pal::Red, 28));
+                g.FillRectangle(&bg, textRect.X, y, textRect.Width, kLineHeight);
+            }
+            DrawTextExact(g, line.text, fonts.apiMono, textRect.X, y,
+                          line.error ? Rgb(pal::Red) : Rgb(0xD6E1F7));
         }
     }
     g.Restore(saved);
@@ -99,7 +98,7 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
         const float trackH = textRect.Height;
         FillRoundedRect(g, RectF(trackX, trackY, 3.0f, trackH), 1.5f, Rgb(0x1B2942));
         const float thumbH = std::max(18.0f, trackH * static_cast<float>(visibleLines) /
-                                                   static_cast<float>(lines.size()));
+                                                   static_cast<float>(std::max(1, lineCount)));
         const float maxThumbY = std::max(0.0f, trackH - thumbH);
         const float thumbY = startLine <= 0
                                  ? trackY

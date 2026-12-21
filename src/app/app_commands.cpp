@@ -112,7 +112,8 @@ void App::BindWidgetCallbacks() {
         Redraw();
     });
     bind(debugPopup_.ClearButton(), [this] {
-        debugText_.clear();
+        debugLines_.clear();
+        lastDebugError_.clear();
         debugScrollLines_ = 0;
         debugFollowTail_ = true;
         fullRedrawPending_ = true;

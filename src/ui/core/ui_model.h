@@ -101,9 +101,14 @@ struct TooltipModel {
     std::wstring text;
 };
 
+struct DebugLine {
+    std::wstring text;
+    bool error = false;
+};
+
 struct DebugModel {
     bool visible = false;
-    const std::wstring* text = nullptr;
+    const std::vector<DebugLine>* lines = nullptr;
     int scrollLines = 0;
     bool followTail = true;
 };

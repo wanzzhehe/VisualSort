@@ -75,13 +75,76 @@ void App::Redraw() {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void App::AppendDebugOutput(const std::string& utf8) {
-    if (utf8.empty()) return;
-    debugText_ += Utf8ToWide(utf8);
-    constexpr std::size_t kMaxDebugChars = 200000;
-    if (debugText_.size() > kMaxDebugChars) {
-        debugText_.erase(0, debugText_.size() - kMaxDebugChars);
+namespace {
+
+constexpr std::size_t kMaxDebugChars = 200000;
+
+void TrimDebugLines(std::vector<ui::DebugLine>& lines) {
+    std::size_t total = 0;
+    for (const ui::DebugLine& line : lines) total += line.text.size() + 1;
+    while (lines.size() > 1 && total > kMaxDebugChars) {
+        total -= lines.front().text.size() + 1;
+        lines.erase(lines.begin());
     }
+}
+
+}  // namespace
+
+void App::AppendDebugText(const std::wstring& text, bool error) {
+    if (text.empty()) return;
+    if (debugLines_.empty()) debugLines_.emplace_back();
+    if (error) {
+        // Error output always starts on its own line and is terminated by a
+        // fresh normal line so later Debug.Print output is not highlighted.
+        if (!debugLines_.back().text.empty()) debugLines_.emplace_back();
+        debugLines_.back().error = true;
+        for (wchar_t ch : text) {
+            if (ch == L'\r') continue;
+            if (ch == L'\n') {
+                debugLines_.push_back(ui::DebugLine{L"", true});
+                continue;
+            }
+            debugLines_.back().text.push_back(ch);
+        }
+        if (debugLines_.back().text.empty()) {
+            debugLines_.back().error = false;
+        } else {
+            debugLines_.emplace_back();
+        }
+    } else {
+        for (wchar_t ch : text) {
+            if (ch == L'\r') continue;
+            if (ch == L'\n') {
+                debugLines_.emplace_back();
+                continue;
+            }
+            debugLines_.back().text.push_back(ch);
+        }
+    }
+    TrimDebugLines(debugLines_);
+}
+
+void App::AppendDebugOutput(const std::string& utf8) {
+    const std::wstring text = Utf8ToWide(utf8);
+    if (text.empty()) return;
+    // New output in between: an identical error later should appear again.
+    lastDebugError_.clear();
+    AppendDebugText(text, false);
+    debugFollowTail_ = true;
+    debugScrollLines_ = 0;
+    if (debugPopupVisible_) {
+        fullRedrawPending_ = true;
+        Redraw();
+    }
+}
+
+void App::AppendDebugError(const std::wstring& text) {
+    if (text.empty()) return;
+    // Repeated identical failures (e.g. live generator editing) are shown once
+    // until other output or a different error arrives.
+    if (text == lastDebugError_) return;
+    lastDebugError_ = text;
+    AppendDebugText(text, true);
     debugFollowTail_ = true;
     debugScrollLines_ = 0;
     if (debugPopupVisible_) {
@@ -91,11 +154,7 @@ void App::AppendDebugOutput(const std::string& utf8) {
 }
 
 int App::DebugTotalLineCount() const {
-    int lines = 1;
-    for (wchar_t ch : debugText_) {
-        if (ch == L'\n') ++lines;
-    }
-    return lines;
+    return debugLines_.empty() ? 1 : static_cast<int>(debugLines_.size());
 }
 
 int App::DebugVisibleLineCount() const {

@@ -81,6 +81,7 @@ bool App::GenerateDataFromConfig() {
             scriptTimeoutMs_);
         AppendDebugOutput(result.debugOutput);
         if (!result.ok) {
+            if (!result.error.empty()) AppendDebugError(Utf8ToWide(result.error));
             generatorError_ = Utf8ToWide(result.error);
             GeneratorEditor().SetErrorLine(ParseErrorLineFromMessage(result.error));
             if (activeTab_ != SideTab::JsGenerator) ActivateSideTab(SideTab::JsGenerator);
