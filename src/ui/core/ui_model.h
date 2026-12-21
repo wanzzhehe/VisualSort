@@ -15,6 +15,7 @@ namespace vs::ui {
 struct HeaderModel {
     bool audioAvailable = true;
     bool audioEnabled = true;
+    bool windowMaximized = false;
 };
 
 struct StatsModel {

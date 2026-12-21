@@ -5,10 +5,16 @@
 
 namespace vs::ui {
 
+// Height of the custom-drawn window title bar (logical pixels).
+inline constexpr float kTitleBarHeight = 34.0f;
+
 // Geometry snapshot of every widget for one layout pass. Owned by AppLayout
 // (which fills it in Compute()) and passed to all UI components through
 // UiRenderContext.
 struct UiLayout {
+    Gdiplus::RectF btnWinMin;
+    Gdiplus::RectF btnWinMax;
+    Gdiplus::RectF btnWinClose;
     Gdiplus::RectF stats[4];
     Gdiplus::RectF chart;
     Gdiplus::RectF playback;

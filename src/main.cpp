@@ -23,7 +23,11 @@ using std::min;
 namespace {
 
 constexpr int kMinClientWidth = 1160;
-constexpr int kMinClientHeight = 672;
+constexpr int kMinClientHeight = 672 + static_cast<int>(vs::ui::kTitleBarHeight);
+// Borderless resizable window: the native caption is replaced by the custom
+// title bar drawn inside the client area, while WS_THICKFRAME keeps native
+// resize borders, Aero Snap, DWM shadow and maximize behaviour.
+constexpr DWORD kWindowStyle = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
 
 struct BackBuffer {
     HDC dc = nullptr;
@@ -129,10 +133,26 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
             const UINT dpi = GetDpiForWindowSafe(hwnd);
             RECT r{0, 0, ScaleForDpi(kMinClientWidth, dpi), ScaleForDpi(kMinClientHeight, dpi)};
-            AdjustWindowRectForDpi(&r, WS_OVERLAPPEDWINDOW, dpi);
+            AdjustWindowRectForDpi(&r, kWindowStyle, dpi);
             info->ptMinTrackSize.x = r.right - r.left;
             info->ptMinTrackSize.y = r.bottom - r.top;
             return 0;
+        }
+
+        case WM_NCHITTEST: {
+            // Title bar strip acts as the native caption (drag, snap, double-click
+            // maximize); custom caption buttons stay client-side so App handles them.
+            const LRESULT base = DefWindowProcW(hwnd, message, wParam, lParam);
+            if (base != HTCLIENT || !gApp) return base;
+            POINT pt{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
+            ScreenToClient(hwnd, &pt);
+            const float scale = std::max(0.5f, gApp->DpiScale());
+            const float lx = static_cast<float>(pt.x) / scale;
+            const float ly = static_cast<float>(pt.y) / scale;
+            if (ly >= 0.0f && ly < vs::ui::kTitleBarHeight) {
+                return gApp->HitTitleBarControl(lx, ly) ? HTCLIENT : HTCAPTION;
+            }
+            return HTCLIENT;
         }
 
         case WM_ERASEBKGND:
@@ -354,11 +374,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
     const float workHeight = static_cast<float>(workArea.bottom - workArea.top) / scale;
 
     float clientLogicalW = std::clamp(workWidth - 32.0f, 900.0f, 1440.0f);
-    float clientLogicalH = std::clamp(workHeight - 32.0f, 600.0f, 900.0f);
+    float clientLogicalH = std::clamp(workHeight - 16.0f, 600.0f + vs::ui::kTitleBarHeight,
+                                      900.0f + vs::ui::kTitleBarHeight);
 
     auto computeWindowRect = [&](float logicalW, float logicalH) {
         RECT r{0, 0, static_cast<LONG>(std::lround(logicalW * scale)), static_cast<LONG>(std::lround(logicalH * scale))};
-        AdjustWindowRectForDpi(&r, WS_OVERLAPPEDWINDOW, systemDpi);
+        AdjustWindowRectForDpi(&r, kWindowStyle, systemDpi);
         return r;
     };
     RECT windowRect = computeWindowRect(clientLogicalW, clientLogicalH);
@@ -372,7 +393,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
             adjusted = true;
         }
         if (wh > workArea.bottom - workArea.top) {
-            clientLogicalH = std::max(672.0f, clientLogicalH - static_cast<float>(wh - (workArea.bottom - workArea.top)) / scale);
+            clientLogicalH = std::max(672.0f + vs::ui::kTitleBarHeight,
+                                      clientLogicalH - static_cast<float>(wh - (workArea.bottom - workArea.top)) / scale);
             adjusted = true;
         }
         if (!adjusted) break;
@@ -383,7 +405,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
     const int windowX = workArea.left + std::max(0L, (workArea.right - workArea.left - windowW) / 2);
     const int windowY = workArea.top + std::max(0L, (workArea.bottom - workArea.top - windowH) / 2);
 
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"VisualSort — 排序算法可视化", WS_OVERLAPPEDWINDOW,
+    HWND hwnd = CreateWindowExW(WS_EX_APPWINDOW, wc.lpszClassName, L"VisualSort — 排序算法可视化", kWindowStyle,
                                 windowX, windowY, windowW, windowH, nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         Gdiplus::GdiplusShutdown(gdiplusToken);

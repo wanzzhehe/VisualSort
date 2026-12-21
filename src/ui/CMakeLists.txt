@@ -12,6 +12,7 @@ add_library(visualsort_ui STATIC
     widgets/button.cpp
     widgets/chip.cpp
     widgets/dropdown.cpp
+    widgets/window_button.cpp
     widgets/slider.cpp
     widgets/num_field.cpp
     widgets/stat_card.cpp
@@ -22,6 +23,7 @@ add_library(visualsort_ui STATIC
     panels/playback_panel.cpp
     panels/data_panel.cpp
     panels/script_panel.cpp
+    panels/title_bar_panel.cpp
     overlays/debug_popup.cpp
     overlays/tooltip.cpp
     overlays/volume_popup.cpp

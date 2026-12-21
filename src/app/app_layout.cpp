@@ -51,8 +51,15 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab) {
     const float H = logicalH;
     const float margin = 18.0f;
     const float gap = 14.0f;
-    const float top = 76.0f;
+    const float titleBarH = ui::kTitleBarHeight;
+    const float top = 76.0f + titleBarH;
     const float bottom = H - margin;
+
+    // Custom title bar caption buttons (right-aligned).
+    const float winBtnW = 46.0f;
+    btnWinClose = RectF(W - winBtnW, 0.0f, winBtnW, titleBarH);
+    btnWinMax = RectF(W - 2.0f * winBtnW, 0.0f, winBtnW, titleBarH);
+    btnWinMin = RectF(W - 3.0f * winBtnW, 0.0f, winBtnW, titleBarH);
 
     const float sidebarW = std::clamp(W * 0.285f, 390.0f, 420.0f);
     const float leftX = margin;
@@ -80,13 +87,13 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab) {
         barStyleSquare = RectF(barStyleRounded.GetRight() + 2.0f, chart.Y + 15.0f, segW, segH);
     }
 
-    // Header controls + volume popover geometry.
-    btnSound = RectF(W - margin - 112.0f, 15.0f, 112.0f, 34.0f);
+    // Header controls + volume popover geometry (below the custom title bar).
+    btnSound = RectF(W - margin - 112.0f, 15.0f + titleBarH, 112.0f, 34.0f);
     const float volumeW = 196.0f;
     const float volumeH = 50.0f;
     volumePopup = RectF(btnSound.GetRight() - volumeW, btnSound.GetBottom() + 7.0f, volumeW, volumeH);
     volumeTrack = RectF(volumePopup.X + 40.0f, volumePopup.Y + 22.0f, 100.0f, 6.0f);
-    quickJsBadge = RectF(btnSound.X - 10.0f - 162.0f, 15.0f, 162.0f, 34.0f);
+    quickJsBadge = RectF(btnSound.X - 10.0f - 162.0f, 15.0f + titleBarH, 162.0f, 34.0f);
 
     // Sidebar cards.
     sidebarA = RectF(sidebarX, top, sidebarW, 238.0f);
@@ -250,6 +257,7 @@ ui::ButtonWidget* App::HitButton(float x, float y) const {
         if (layout_.debugPopup.Contains(x, y)) return nullptr;
     }
     if (openDropdown_) return nullptr;
+    if (ui::ButtonWidget* button = titleBarPanel_.HitButton(x, y)) return button;
     if (ui::ButtonWidget* button = headerPanel_.HitButton(x, y)) return button;
     if (ui::ButtonWidget* button = chartPanel_.HitButton(x, y)) return button;
     if (ui::ButtonWidget* button = playbackPanel_.HitButton(x, y)) return button;

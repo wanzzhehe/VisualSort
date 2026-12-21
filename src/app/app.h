@@ -32,6 +32,7 @@
 #include "ui/panels/playback_panel.h"
 #include "ui/panels/script_panel.h"
 #include "ui/panels/stats_panel.h"
+#include "ui/panels/title_bar_panel.h"
 
 namespace vs {
 
@@ -56,6 +57,8 @@ public:
 
     HWND Window() const { return hwnd_; }
     float DpiScale() const { return dpiScale_; }
+    // True while the pointer is over a caption button of the custom title bar.
+    bool HitTitleBarControl(float x, float y) const { return titleBarPanel_.HitButton(x, y) != nullptr; }
 
     void OnResize(int physicalWidth, int physicalHeight, float dpiScale);
     void Render(Gdiplus::Graphics& g);
@@ -301,6 +304,7 @@ private:
 
     // UI component tree (all rendering is delegated to these components).
     ui::BackgroundPanel backgroundPanel_;
+    ui::TitleBarPanel titleBarPanel_;
     ui::HeaderPanel headerPanel_;
     ui::StatsPanel statsPanel_;
     ui::ChartPanel chartPanel_;

@@ -47,6 +47,7 @@ void App::Render(Graphics& g) {
     ui::UiModel model;
     model.header.audioAvailable = audio_.Available();
     model.header.audioEnabled = audio_.Enabled();
+    model.header.windowMaximized = IsZoomed(hwnd_) != FALSE;
     model.stats.stats = stats_;
 
     {
@@ -280,6 +281,8 @@ void App::Render(Graphics& g) {
     fullRedrawPending_ = false;
     scriptRedrawPending_ = false;
     backgroundPanel_.Render(ctx);
+    titleBarPanel_.Update(ctx);
+    titleBarPanel_.Render(ctx);
     headerPanel_.Update(ctx);
     headerPanel_.Render(ctx);
     statsPanel_.Render(ctx);

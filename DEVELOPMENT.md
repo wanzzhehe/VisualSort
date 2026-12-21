@@ -4,6 +4,12 @@
 
 ## 开发记录
 
+### 自定义标题栏（不使用原生标题栏）
+- 主窗口改为 `WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU` 样式并带 `WS_EX_APPWINDOW`：不再显示系统原生标题栏，同时保留原生缩放边框、Aero Snap、DWM 阴影、任务栏按钮与 Alt+Tab。`WM_NCHITTEST` 中，`ui::kTitleBarHeight`（34 逻辑像素）高度的标题栏条带除标题栏按钮外返回 `HTCAPTION`（由系统处理拖动、双击最大化 / 还原、右键系统菜单与贴靠），按钮区域返回 `HTCLIENT` 由 `App` 正常处理，其余区域沿用 `DefWindowProc` 的原生缩放命中结果。
+- 新增 `ui/panels/title_bar_panel.*` 与 `ui/widgets/window_button.*`：`TitleBarPanel` 自绘标题栏底色、底部分割线、迷你应用图标与标题“VisualSort — 排序算法可视化”，并持有最小化 / 最大化（还原）/ 关闭三个 `WindowButtonWidget`（悬停浅色圆角高亮、关闭按钮悬停红色、矢量图标；窗口最大化时切换为还原图标）。按钮通过 `BindWidgetCallbacks()` 绑定 `ShowWindow(SW_MINIMIZE)`、最大化 / 还原切换与 `PostMessage(WM_CLOSE)`；`App::HitTitleBarControl` 暴露按钮命中供窗口过程区分 `HTCLIENT` / `HTCAPTION`。
+- `UiLayout` 新增 `btnWinMin / btnWinMax / btnWinClose` 与 `kTitleBarHeight`；`AppLayout::Compute` 计算标题栏按钮矩形，并将顶栏 Logo / 标题 / QuickJS 徽标 / 音效开关及全部卡片内容下移标题栏高度；`HeaderModel::windowMaximized` 由 `IsZoomed(hwnd_)` 驱动还原图标。窗口最小客户区高度调整为 `672 + kTitleBarHeight`，初始窗口高度按标题栏高度补偿以保持内容区高度；`WM_GETMINMAXINFO`、初始尺寸计算与 `CreateWindowExW` 统一使用新窗口样式。
+- 验证：UI 自动化点击最大化（窗口填满工作区、内容无裁切、最大化图标切换为还原）、还原、关闭（进程正常退出）均正常；标题栏排版与现有深色风格一致。
+
 ### 统一 JS 排序与 JS 生成器的图表操作条错误提示
 - JS 排序脚本执行失败（`state_ == Error` 且 `algoMode_ == JavaScript`）时，排序动画上方操作条不再显示原始错误文本，而是与自定义数据生成器失败时保持同样方式：红色提示“自定义排序脚本执行失败 · 请查看右侧“JS 排序”面板并修复脚本”，引导用户到右侧面板查看错误框并修复脚本；完整错误信息仍显示在“JS 排序”面板错误框、编辑器出错行高亮及调试输出窗口中。
 - 非脚本（内置算法）错误仍保留原有的原始错误文本提示。
@@ -180,8 +186,8 @@ VisualSort/
 │  ├─ audio/                      WinMM waveOut 音符合成器（支持音量）
 │  └─ ui/                         自绘 UI 组件树
 │     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、chart_metrics、numeric_ranges、theme、gdi_utils
-│     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
-│     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
+│     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、WindowButtonWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
+│     ├─ panels/                  功能面板：Background / TitleBar / Header / Stats / Chart / Playback / Data / Script
 │     ├─ overlays/                浮层：DebugPopup、Tooltip、VolumePopup
 │     ├─ editor/                  CodeEditor（继承 UiComponent）
 │     └─ CMakeLists.txt
@@ -215,7 +221,8 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
 │  ├─ ScriptPanel           内置算法档案 / JS 排序 / JS 生成器三个标签页（持有两个 CodeEditor 与全部控件）
 │  └─ StatCardWidget        单张统计卡片（由 StatsPanel 复用 4 次）
 ├─ BackgroundPanel          背景渐变与辉光（DIB 缓存 + BitBlt）
-├─ HeaderPanel              标题、状态徽标、音效开关
+├─ TitleBarPanel            自绘标题栏：应用图标、窗口标题、最小化 / 最大化还原 / 关闭按钮
+├─ HeaderPanel              标题、状态徽标、音效开关（位于自定义标题栏下方）
 ├─ StatsPanel               4 张统计卡片的组合
 ├─ CodeEditor               自绘代码编辑器（选区、撤销重做、语法着色、输入法字符、OnTextChanged 回调）
 ├─ Tooltip                 柱状图悬停提示浮层
@@ -225,6 +232,7 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
    ├─ ChipWidget            可选芯片（Style::Tab 标签 / Style::Segment 分段切换）
    ├─ SwitchChipWidget      带开关轨道的切换胶囊（Debug.Pause 开关）
    ├─ SoundToggleWidget     顶栏音效开关胶囊
+   ├─ WindowButtonWidget    自定义标题栏窗口按钮（最小化 / 最大化还原 / 关闭）
    ├─ DropdownWidget        下拉框（继承 ButtonWidget）：自持项表 / 选中项 / 弹层状态、命中、悬停、键盘导航与 OnSelect 回调
    ├─ SliderWidget          滑轨、渐变进度、滑块手柄
    ├─ NumFieldWidget        可编辑数字框

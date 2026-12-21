@@ -22,10 +22,12 @@ void HeaderPanel::Render(const UiRenderContext& ctx) const {
     Graphics& g = ctx.g;
     const Fonts& fonts = ctx.fonts;
     const UiLayout& layout = *ctx.layout;
-    const float cy = 32.0f;
+    // Header content sits below the custom title bar.
+    const float oy = kTitleBarHeight;
+    const float cy = 32.0f + oy;
 
     // Logo tile.
-    const RectF logo(18.0f, 13.0f, 38.0f, 38.0f);
+    const RectF logo(18.0f, 13.0f + oy, 38.0f, 38.0f);
     LinearGradientBrush logoBrush(PointF(logo.X, logo.Y), PointF(logo.GetRight(), logo.GetBottom()),
                                   Rgb(0x7B98FF), Rgb(0x3D5BF0));
     FillRoundedRect(g, logo, 11.0f, logoBrush);
@@ -38,9 +40,9 @@ void HeaderPanel::Render(const UiRenderContext& ctx) const {
                         Color(238, 255, 255, 255));
     }
 
-    DrawTextInRect(g, L"VisualSort", fonts.brandTitle, RectF(66.0f, 8.0f, 240.0f, 30.0f),
+    DrawTextInRect(g, L"VisualSort", fonts.brandTitle, RectF(66.0f, 8.0f + oy, 240.0f, 30.0f),
                    Rgb(pal::Text), StringAlignmentNear, StringAlignmentCenter);
-    DrawTextInRect(g, L"排序算法可视化实验室", fonts.brandSub, RectF(67.0f, 36.0f, 300.0f, 18.0f),
+    DrawTextInRect(g, L"排序算法可视化实验室", fonts.brandSub, RectF(67.0f, 36.0f + oy, 300.0f, 18.0f),
                    Rgb(pal::TextSecondary), StringAlignmentNear, StringAlignmentCenter);
 
     // QuickJS status badge.
@@ -56,7 +58,7 @@ void HeaderPanel::Render(const UiRenderContext& ctx) const {
     // Sound toggle pill.
     soundToggle_.Render(ctx);
 
-    DrawLine(g, 18.0f, 63.5f, ctx.viewWidth - 18.0f, 63.5f, Rgb(pal::HeaderLine), 1.0f);
+    DrawLine(g, 18.0f, 63.5f + oy, ctx.viewWidth - 18.0f, 63.5f + oy, Rgb(pal::HeaderLine), 1.0f);
 }
 
 }  // namespace vs::ui
