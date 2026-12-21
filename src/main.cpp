@@ -24,10 +24,13 @@ namespace {
 
 constexpr int kMinClientWidth = 1160;
 constexpr int kMinClientHeight = 672;
-// Borderless resizable window: the native caption is replaced by the custom
-// title bar drawn inside the client area, while WS_THICKFRAME keeps native
-// resize borders, Aero Snap, DWM shadow and maximize behaviour.
-constexpr DWORD kWindowStyle = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
+// Frameless custom frame: keep the standard captioned overlapped window style
+// (WS_OVERLAPPEDWINDOW includes WS_CAPTION / WS_SYSMENU / WS_THICKFRAME and the
+// min/max boxes) because DWM and the shell key smooth minimize / maximize /
+// restore animations, snap and taskbar transitions on those style bits. The
+// visual frame is hidden by returning 0 from WM_NCCALCSIZE and drawing the
+// title bar ourselves.
+constexpr DWORD kWindowStyle = WS_OVERLAPPEDWINDOW;
 
 struct BackBuffer {
     HDC dc = nullptr;
@@ -177,26 +180,30 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
             const UINT dpi = GetDpiForWindowSafe(hwnd);
             // The window is fully client-drawn (WM_NCCALCSIZE), so the window
-            // rect equals the client rect: no frame border to add.
+            // rect equals the client rect: no frame border to add. Let Windows
+            // compute the standard maximized rect (keeps DWM shell animations);
+            // WM_NCCALCSIZE clamps the maximized client area to the work area.
             info->ptMinTrackSize.x = ScaleForDpi(kMinClientWidth, dpi);
             info->ptMinTrackSize.y = ScaleForDpi(kMinClientHeight, dpi);
-            // Maximized / snapped state covers the monitor work area exactly.
-            MONITORINFO monitor{};
-            monitor.cbSize = sizeof(monitor);
-            if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
-                info->ptMaxPosition.x = monitor.rcWork.left - monitor.rcMonitor.left;
-                info->ptMaxPosition.y = monitor.rcWork.top - monitor.rcMonitor.top;
-                info->ptMaxSize.x = monitor.rcWork.right - monitor.rcWork.left;
-                info->ptMaxSize.y = monitor.rcWork.bottom - monitor.rcWork.top;
-            }
             return 0;
         }
 
         case WM_NCCALCSIZE:
             if (wParam == TRUE) {
-                // Remove the non-client frame entirely so the dark UI reaches
-                // every window edge (no native white border); resize borders and
-                // caption dragging are handled by WM_NCHITTEST.
+                auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lParam);
+                if (IsZoomed(hwnd)) {
+                    // A standard maximized overlapped window extends slightly
+                    // beyond the work area (invisible resize borders); keep the
+                    // client area exactly on the work area so nothing is clipped.
+                    MONITORINFO monitor{};
+                    monitor.cbSize = sizeof(monitor);
+                    if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
+                        params->rgrc[0] = monitor.rcWork;
+                    }
+                }
+                // Return 0: the remaining non-client frame is removed so the
+                // dark UI reaches every window edge (resize borders and caption
+                // dragging are handled in WM_NCHITTEST).
                 return 0;
             }
             return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -487,13 +494,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
     const int windowX = workArea.left + std::max(0L, (workArea.right - workArea.left - windowW) / 2);
     const int windowY = workArea.top + std::max(0L, (workArea.bottom - workArea.top - windowH) / 2);
 
-    HWND hwnd = CreateWindowExW(WS_EX_APPWINDOW, wc.lpszClassName, L"VisualSort — 排序算法可视化", kWindowStyle,
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"VisualSort — 排序算法可视化", kWindowStyle,
                                 windowX, windowY, windowW, windowH, nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         Gdiplus::GdiplusShutdown(gdiplusToken);
         return 1;
     }
 
+    // Force WM_NCCALCSIZE so the client area immediately covers the whole
+    // window (without this the initial overlapped caption frame is shown).
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     ApplyRoundedWindowCorners(hwnd);
 
     gApp = new vs::App(hwnd);

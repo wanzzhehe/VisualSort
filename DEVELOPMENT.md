@@ -4,6 +4,12 @@
 
 ## 开发记录
 
+### 恢复自定义标题栏的最小化 / 最大化 / 还原平滑动画
+- 原因：DWM 与 Shell 依据窗口样式位决定窗口是否属于“标准带标题栏的顶层窗口”。此前的无边框实现使用 `WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU`（缺少 `WS_CAPTION`），系统将其视为弹出窗口，从而跳过最小化 / 最大化 / 还原的 DWM 动画与部分贴靠行为。
+- 参考 Electron / OpenCode Desktop 等自定义标题栏（`titleBarStyle: 'hidden'` / frameless）的做法：保留标准窗口样式位（Electron 在 frameless 下仍显式保留 `WS_CAPTION | WS_OVERLAPPED | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX`），仅通过 `WM_NCCALCSIZE` 与客户区自绘把标题栏“视觉上隐藏”，窗口动画、阴影、Snap 与任务栏过渡仍由系统原生处理。
+- 修改：`kWindowStyle` 改为 `WS_OVERLAPPEDWINDOW`（包含 `WS_CAPTION / WS_SYSMENU / WS_THICKFRAME / 最小化 / 最大化`），`CreateWindowExW` 不再附加 `WS_EX_APPWINDOW`；创建后调用 `SetWindowPos(..., SWP_FRAMECHANGED)` 触发 `WM_NCCALCSIZE`，避免初始显示原生标题栏；非最大化时 `WM_NCCALCSIZE` 返回 0 保持全客户区无边框，最大化时把客户区钳制到显示器工作区（保留系统按标准窗口计算的最大化矩形，避免超出屏幕裁切）；`WM_GETMINMAXINFO` 仅保留最小尺寸约束。
+- 验证：实际屏幕截图确认无原生标题栏、无白边且四角圆角正常；最大化客户区精确等于工作区（2560×1528 @150% DPI，原点 0,0）、还原与关闭正常；构建无警告，测试全部通过。
+
 ### 修复音量条滑出即消失无法拖动
 - 原因：标题栏合并后 `kTitleBarHeight = 64` 覆盖整个顶栏行；音效开关与下方音量浮层之间的连接区域及浮层顶部（逻辑 y < 64）在 `WM_NCHITTEST` 中只有 `HeaderPanel` 的按钮（最小化 / 最大化 / 关闭 / 音效）返回 `HTCLIENT`，其余返回 `HTCAPTION`。鼠标离开音效开关移向音量浮层时进入 `HTCAPTION` 区域，客户区鼠标跟踪结束并触发 `WM_MOUSELEAVE`，`OnMouseLeave` 立即关闭浮层，导致无法移到音量条上拖动。
 - 修复：新增 `App::IsTitleBarClientArea`：除顶栏按钮外，当音量浮层处于展开状态且指针位于音效开关纵向范围至浮层底部、浮层横向范围（包含开关与浮层之间的连接走廊和浮层主体）时也返回 `HTCLIENT`；`WM_NCHITTEST` 改用该判定。窗口其他区域（顶栏空白等）仍返回 `HTCAPTION`。
