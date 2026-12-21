@@ -45,6 +45,7 @@ using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
 using GetDpiForSystemFn = UINT(WINAPI*)();
 using GetSystemMetricsForDpiFn = int(WINAPI*)(int, UINT);
 using SetProcessDpiAwarenessContextFn = BOOL(WINAPI*)(HANDLE);
+using DwmSetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 
 UINT GetDpiForWindowSafe(HWND hwnd) {
     static auto fn = reinterpret_cast<GetDpiForWindowFn>(
@@ -78,6 +79,8 @@ int SystemMetricForDpiSafe(int index, UINT dpi) {
     if (fn) return fn(index, dpi);
     return MulDiv(GetSystemMetrics(index), static_cast<int>(dpi), 96);
 }
+
+bool gUseRoundedRegionFallback = false;
 
 void EnableDpiAwareness() {
     static auto fn = reinterpret_cast<SetProcessDpiAwarenessContextFn>(reinterpret_cast<void*>(
@@ -122,6 +125,50 @@ void EnsureBackBuffer(HWND hwnd, int width, int height) {
 
 int ScaleForDpi(int logical, UINT dpi) {
     return MulDiv(logical, static_cast<int>(dpi), 96);
+}
+
+// Applies rounded window corners (and a dark DWM border) so the borderless
+// custom frame gets smooth anti-aliased corners with a shadow on Windows 11;
+// older systems fall back to a rounded window region kept in sync on WM_SIZE.
+void ApplyRoundedWindowCorners(HWND hwnd) {
+    static auto dwmSetWindowAttribute = []() -> DwmSetWindowAttributeFn {
+        HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll");
+        return dwmapi ? reinterpret_cast<DwmSetWindowAttributeFn>(
+                            reinterpret_cast<void*>(GetProcAddress(dwmapi, "DwmSetWindowAttribute")))
+                      : nullptr;
+    }();
+    if (dwmSetWindowAttribute) {
+        const DWORD cornerPreference = 2;  // DWMWCP_ROUND
+        const BOOL darkMode = TRUE;
+        const COLORREF borderColor = 0x0042291C;  // matches pal::HeaderLine (0x1C2942)
+        const HRESULT cornerResult =
+            dwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference,
+                                  sizeof(cornerPreference));
+        dwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &darkMode, sizeof(darkMode));
+        if (SUCCEEDED(cornerResult)) {
+            // DWM draws its own border around the rounded frame; tint it dark.
+            dwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &borderColor, sizeof(borderColor));
+            gUseRoundedRegionFallback = false;
+            return;
+        }
+    }
+    gUseRoundedRegionFallback = true;
+}
+
+void UpdateRoundedRegion(HWND hwnd) {
+    if (!gUseRoundedRegionFallback) return;
+    if (IsZoomed(hwnd) || IsIconic(hwnd)) {
+        SetWindowRgn(hwnd, nullptr, TRUE);
+        return;
+    }
+    RECT wr{};
+    GetWindowRect(hwnd, &wr);
+    const int width = std::max(1, static_cast<int>(wr.right - wr.left));
+    const int height = std::max(1, static_cast<int>(wr.bottom - wr.top));
+    const UINT dpi = GetDpiForWindowSafe(hwnd);
+    const int diameter = std::max(4, ScaleForDpi(16, dpi));
+    HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);
+    if (region) SetWindowRgn(hwnd, region, TRUE);  // system owns the region on success
 }
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -194,6 +241,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             return 1;
 
         case WM_SIZE: {
+            UpdateRoundedRegion(hwnd);
             if (gApp) {
                 const int w = LOWORD(lParam);
                 const int h = HIWORD(lParam);
@@ -445,6 +493,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
         Gdiplus::GdiplusShutdown(gdiplusToken);
         return 1;
     }
+
+    ApplyRoundedWindowCorners(hwnd);
 
     gApp = new vs::App(hwnd);
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(gApp));

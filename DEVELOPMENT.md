@@ -4,6 +4,11 @@
 
 ## 开发记录
 
+### 窗口圆角（DWM 圆角过渡）
+- 无边框窗口（`WM_NCCALCSIZE` 返回 0）在 Windows 11 上通过 `DwmSetWindowAttribute` 设置 `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`，由 DWM 对四角进行抗锯齿圆角裁剪并保留窗口阴影；同时开启 `DWMWA_USE_IMMERSIVE_DARK_MODE` 并将 `DWMWA_BORDER_COLOR` 设为与 `pal::HeaderLine` 一致的深色，避免浅色描边。
+- 旧系统不支持圆角属性时回退为按 DPI 计算的 `CreateRoundRectRgn` 窗口区域，并在 `WM_SIZE`（含最大化 / 还原 / 最小化）时同步更新或清除区域；DWM 可用时不创建区域。相关 API 通过 `dwmapi.dll` 动态解析，不增加链接依赖。
+- 验证：`tools/capture.ps1 -Screen` 实际屏幕截图及左上角放大裁剪确认四角为平滑圆角过渡、无白边；最大化 / 还原 / 关闭仍正常；构建无警告，测试全部通过。
+
 ### 修复 UI 顶部白边（真正无边框客户区）
 - 原因：窗口虽为 `WS_POPUP | WS_THICKFRAME`（无原生标题栏），但默认仍保留非客户区缩放边框，顶部几像素的浅色原生边框在深色界面上表现为明显白边。
 - 修复：处理 `WM_NCCALCSIZE`（`wParam == TRUE` 时返回 0），使客户区覆盖整个窗口矩形，彻底去掉原生边框；`WM_NCHITTEST` 改为手动检测窗口四边与四角缩放区（按 DPI 与 `SM_CXSIZEFRAME / SM_CYSIZEFRAME + SM_CXPADDEDBORDER` 计算厚度）并返回 `HTLEFT / HTRIGHT / HTTOP / HTBOTTOM / HT*CORNER`，顶栏 `HTCAPTION` 与控件 `HTCLIENT` 逻辑保持不变；`WM_GETMINMAXINFO` 将最大化位置 / 尺寸对齐到显示器工作区（`rcWork - rcMonitor`），避免无边框窗口最大化时超出屏幕被裁切；最小窗口尺寸与初始窗口尺寸不再叠加边框（客户区即窗口矩形），移除 `AdjustWindowRectForDpi`。
