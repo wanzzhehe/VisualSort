@@ -4,6 +4,11 @@
 
 ## 开发记录
 
+### 修复 UI 顶部白边（真正无边框客户区）
+- 原因：窗口虽为 `WS_POPUP | WS_THICKFRAME`（无原生标题栏），但默认仍保留非客户区缩放边框，顶部几像素的浅色原生边框在深色界面上表现为明显白边。
+- 修复：处理 `WM_NCCALCSIZE`（`wParam == TRUE` 时返回 0），使客户区覆盖整个窗口矩形，彻底去掉原生边框；`WM_NCHITTEST` 改为手动检测窗口四边与四角缩放区（按 DPI 与 `SM_CXSIZEFRAME / SM_CYSIZEFRAME + SM_CXPADDEDBORDER` 计算厚度）并返回 `HTLEFT / HTRIGHT / HTTOP / HTBOTTOM / HT*CORNER`，顶栏 `HTCAPTION` 与控件 `HTCLIENT` 逻辑保持不变；`WM_GETMINMAXINFO` 将最大化位置 / 尺寸对齐到显示器工作区（`rcWork - rcMonitor`），避免无边框窗口最大化时超出屏幕被裁切；最小窗口尺寸与初始窗口尺寸不再叠加边框（客户区即窗口矩形），移除 `AdjustWindowRectForDpi`。
+- 验证：`tools/capture.ps1 -Screen` 实际屏幕截图确认顶部与四周白边消失、深色界面贴合窗口边缘；最大化填满工作区、还原、关闭均正常；构建无警告，测试全部通过。
+
 ### PowerShell 工具脚本迁移到 PowerShell 7
 - `tools/capture.ps1` 与 `tools/ui_auto.ps1` 重构为 PowerShell 7（`pwsh`）脚本：添加 `#requires -Version 7.0`、`[CmdletBinding()]`、`Set-StrictMode -Version Latest` 与 `$ErrorActionPreference = 'Stop'`；改用 `Add-Type -AssemblyName System.Drawing.Common`、`::new()` 构造、三元表达式、`??`、`-split ':', 2`、`[IntPtr]::new(...)` / `[IntPtr]::Zero` 等现代写法；P/Invoke 声明统一格式并标注 `MarshalAs(UnmanagedType.Bool)`。
 - 重构 `ui_auto.ps1` 内部辅助函数：坐标缩放、光标移动、`LParam` 组装、`WM_*` 发送与命名键表（`$script:SpecialKeys`）集中封装，保留原有全部动作（`click / dblclick / down / up / move / key / keyup / type / ctrl / paste / paste64 / cut / copy / selectall / fg / sleep / shot / wheel / reposition / dims`）与日志输出。

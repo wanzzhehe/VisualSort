@@ -43,7 +43,7 @@ bool gTrackingMouse = false;
 
 using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
 using GetDpiForSystemFn = UINT(WINAPI*)();
-using AdjustWindowRectExForDpiFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+using GetSystemMetricsForDpiFn = int(WINAPI*)(int, UINT);
 using SetProcessDpiAwarenessContextFn = BOOL(WINAPI*)(HANDLE);
 
 UINT GetDpiForWindowSafe(HWND hwnd) {
@@ -72,14 +72,11 @@ UINT GetDpiForSystemSafe() {
     return dpi == 0 ? 96U : dpi;
 }
 
-void AdjustWindowRectForDpi(RECT* rect, DWORD style, UINT dpi) {
-    static auto fn = reinterpret_cast<AdjustWindowRectExForDpiFn>(reinterpret_cast<void*>(
-        GetProcAddress(GetModuleHandleW(L"user32.dll"), "AdjustWindowRectExForDpi")));
-    if (fn) {
-        fn(rect, style, FALSE, 0, dpi);
-    } else {
-        AdjustWindowRect(rect, style, FALSE);
-    }
+int SystemMetricForDpiSafe(int index, UINT dpi) {
+    static auto fn = reinterpret_cast<GetSystemMetricsForDpiFn>(reinterpret_cast<void*>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetSystemMetricsForDpi")));
+    if (fn) return fn(index, dpi);
+    return MulDiv(GetSystemMetrics(index), static_cast<int>(dpi), 96);
 }
 
 void EnableDpiAwareness() {
@@ -132,19 +129,57 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         case WM_GETMINMAXINFO: {
             auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
             const UINT dpi = GetDpiForWindowSafe(hwnd);
-            RECT r{0, 0, ScaleForDpi(kMinClientWidth, dpi), ScaleForDpi(kMinClientHeight, dpi)};
-            AdjustWindowRectForDpi(&r, kWindowStyle, dpi);
-            info->ptMinTrackSize.x = r.right - r.left;
-            info->ptMinTrackSize.y = r.bottom - r.top;
+            // The window is fully client-drawn (WM_NCCALCSIZE), so the window
+            // rect equals the client rect: no frame border to add.
+            info->ptMinTrackSize.x = ScaleForDpi(kMinClientWidth, dpi);
+            info->ptMinTrackSize.y = ScaleForDpi(kMinClientHeight, dpi);
+            // Maximized / snapped state covers the monitor work area exactly.
+            MONITORINFO monitor{};
+            monitor.cbSize = sizeof(monitor);
+            if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
+                info->ptMaxPosition.x = monitor.rcWork.left - monitor.rcMonitor.left;
+                info->ptMaxPosition.y = monitor.rcWork.top - monitor.rcMonitor.top;
+                info->ptMaxSize.x = monitor.rcWork.right - monitor.rcWork.left;
+                info->ptMaxSize.y = monitor.rcWork.bottom - monitor.rcWork.top;
+            }
             return 0;
         }
 
+        case WM_NCCALCSIZE:
+            if (wParam == TRUE) {
+                // Remove the non-client frame entirely so the dark UI reaches
+                // every window edge (no native white border); resize borders and
+                // caption dragging are handled by WM_NCHITTEST.
+                return 0;
+            }
+            return DefWindowProcW(hwnd, message, wParam, lParam);
+
         case WM_NCHITTEST: {
-            // Title bar strip acts as the native caption (drag, snap, double-click
-            // maximize); custom caption buttons stay client-side so App handles them.
-            const LRESULT base = DefWindowProcW(hwnd, message, wParam, lParam);
-            if (base != HTCLIENT || !gApp) return base;
+            // Resize edges, custom title bar drag area (HTCAPTION) and client
+            // controls (caption buttons / sound toggle -> HTCLIENT).
+            if (!gApp) return HTCLIENT;
             POINT pt{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
+            RECT wr{};
+            GetWindowRect(hwnd, &wr);
+            const UINT dpi = GetDpiForWindowSafe(hwnd);
+            const int frameX = SystemMetricForDpiSafe(SM_CXSIZEFRAME, dpi) +
+                               SystemMetricForDpiSafe(SM_CXPADDEDBORDER, dpi);
+            const int frameY = SystemMetricForDpiSafe(SM_CYSIZEFRAME, dpi) +
+                               SystemMetricForDpiSafe(SM_CXPADDEDBORDER, dpi);
+            if (!IsZoomed(hwnd)) {
+                const bool left = pt.x >= wr.left && pt.x < wr.left + frameX;
+                const bool right = pt.x <= wr.right && pt.x > wr.right - frameX;
+                const bool top = pt.y >= wr.top && pt.y < wr.top + frameY;
+                const bool bottom = pt.y <= wr.bottom && pt.y > wr.bottom - frameY;
+                if (top && left) return HTTOPLEFT;
+                if (top && right) return HTTOPRIGHT;
+                if (bottom && left) return HTBOTTOMLEFT;
+                if (bottom && right) return HTBOTTOMRIGHT;
+                if (left) return HTLEFT;
+                if (right) return HTRIGHT;
+                if (top) return HTTOP;
+                if (bottom) return HTBOTTOM;
+            }
             ScreenToClient(hwnd, &pt);
             const float scale = std::max(0.5f, gApp->DpiScale());
             const float lx = static_cast<float>(pt.x) / scale;
@@ -377,9 +412,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
     float clientLogicalH = std::clamp(workHeight - 16.0f, 600.0f, 900.0f);
 
     auto computeWindowRect = [&](float logicalW, float logicalH) {
-        RECT r{0, 0, static_cast<LONG>(std::lround(logicalW * scale)), static_cast<LONG>(std::lround(logicalH * scale))};
-        AdjustWindowRectForDpi(&r, kWindowStyle, systemDpi);
-        return r;
+        // Client rect == window rect (borderless custom frame).
+        return RECT{0, 0, static_cast<LONG>(std::lround(logicalW * scale)),
+                    static_cast<LONG>(std::lround(logicalH * scale))};
     };
     RECT windowRect = computeWindowRect(clientLogicalW, clientLogicalH);
     // If the outer frame is taller/wider than the work area, trim the client size (never below the usable minimum).
