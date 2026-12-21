@@ -49,7 +49,7 @@ void App::ClampRangesToSize() {
 void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab) {
     const float W = logicalW;
     const float H = logicalH;
-    const float margin = 18.0f;
+    const float margin = 10.0f;
     const float gap = 14.0f;
     const float top = 76.0f;
     const float bottom = H - margin;
