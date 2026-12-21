@@ -6,11 +6,22 @@ namespace vs::ui {
 
 using namespace Gdiplus;
 
+HeaderPanel::HeaderPanel() {
+    AddButton(soundToggle_);
+}
+
+void HeaderPanel::Update(const UiRenderContext& ctx) {
+    const HeaderModel& header = ctx.model->header;
+    soundToggle_.SetBounds(ctx.layout->btnSound);
+    soundToggle_.SetEnabled(header.audioAvailable);
+    soundToggle_.SetOn(header.audioEnabled);
+    UpdateButtons(ctx);
+}
+
 void HeaderPanel::Render(const UiRenderContext& ctx) const {
     Graphics& g = ctx.g;
     const Fonts& fonts = ctx.fonts;
     const UiLayout& layout = *ctx.layout;
-    const HeaderModel& header = ctx.model->header;
     const float cy = 32.0f;
 
     // Logo tile.
@@ -43,35 +54,7 @@ void HeaderPanel::Render(const UiRenderContext& ctx) const {
                    Rgb(0xB6C7E4), StringAlignmentNear, StringAlignmentCenter, true);
 
     // Sound toggle pill.
-    const RectF& sound = layout.btnSound;
-    const bool hover = ctx.IsHover(sound) || ctx.model->volume.visible;
-    Color bg = Rgb(0x121C31);
-    Color border = Rgb(0x273654);
-    Color fg = Rgb(0x97A8C7);
-    if (!header.audioAvailable) {
-        bg = Rgb(0x10192B);
-        border = Rgb(0x1F2C44);
-        fg = Rgb(pal::TextFaint);
-    } else if (header.audioEnabled) {
-        bg = hover ? Color(255, 22, 47, 64) : Color(255, 17, 40, 55);
-        border = Rgb(pal::Cyan, hover ? 160 : 110);
-        fg = Rgb(0xC4EEFF);
-    } else if (hover) {
-        bg = Rgb(0x19253D);
-        border = Rgb(0x364A70);
-        fg = Rgb(0xB6C4DD);
-    }
-    FillRoundedRect(g, sound, 10.0f, bg);
-    DrawRoundedRect(g, sound, 10.0f, border, 1.0f);
-    const Icon icon = header.audioAvailable && header.audioEnabled ? Icon::SpeakerOn : Icon::SpeakerOff;
-    const std::wstring soundLabel = !header.audioAvailable ? L"无音频设备"
-                                    : header.audioEnabled ? L"音效：开"
-                                                          : L"音效：关";
-    const float labelW = MeasureTextWidth(g, soundLabel, fonts.smallBold);
-    const float contentW = 16.0f + 7.0f + labelW;
-    const float contentLeft = sound.X + (sound.Width - contentW) * 0.5f;
-    DrawIcon(g, icon, contentLeft + 8.0f, cy, fg, false);
-    DrawTextCentered(g, soundLabel, fonts.smallBold, contentLeft + 23.0f + labelW * 0.5f, cy, fg);
+    soundToggle_.Render(ctx);
 
     DrawLine(g, 18.0f, 63.5f, ctx.viewWidth - 18.0f, 63.5f, Rgb(pal::HeaderLine), 1.0f);
 }

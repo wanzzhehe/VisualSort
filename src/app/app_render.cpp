@@ -272,7 +272,6 @@ void App::Render(Graphics& g) {
         mouseY_,
         mouseInside_,
         openDropdown_ != DropdownId::None,
-        pressedButton_,
         IsJsTabActive() ? static_cast<const void*>(&ActiveEditor()) : nullptr,
         caretBlinkVisible_,
         logicalW_,
@@ -307,13 +306,16 @@ void App::Render(Graphics& g) {
         if (panelsNeeded) {
             statsPanel_.Render(ctx);
             chartPanel_.SetBounds(layout.chart);
+            chartPanel_.Update(ctx);
             chartPanel_.Render(ctx);
             playbackPanel_.SetBounds(layout.playback);
+            playbackPanel_.Update(ctx);
             playbackPanel_.Render(ctx);
         }
         volume_.UpdateOverlay(g, ctx);
         if (debugPopupVisible_) {
             debugPopup_.SetBounds(layout.debugPopup);
+            debugPopup_.Update(ctx);
             debugPopup_.Render(ctx);
         }
         return;
@@ -322,19 +324,24 @@ void App::Render(Graphics& g) {
     volume_.ClearOverlayOnlyRedraw();
     fullRedrawPending_ = false;
     backgroundPanel_.Render(ctx);
+    headerPanel_.Update(ctx);
     headerPanel_.Render(ctx);
     statsPanel_.Render(ctx);
 
     chartPanel_.SetBounds(layout.chart);
+    chartPanel_.Update(ctx);
     chartPanel_.Render(ctx);
 
     playbackPanel_.SetBounds(layout.playback);
+    playbackPanel_.Update(ctx);
     playbackPanel_.Render(ctx);
 
     dataPanel_.SetBounds(layout.sidebarA);
+    dataPanel_.Update(ctx);
     dataPanel_.Render(ctx);
 
     scriptPanel_.SetBounds(layout.sidebarB);
+    scriptPanel_.Update(ctx);
     scriptPanel_.Render(ctx);
 
     if (model.tooltip.visible) tooltip_.Render(ctx);
@@ -345,6 +352,7 @@ void App::Render(Graphics& g) {
     if (model.popup.visible) popupMenu_.Render(ctx);
     if (debugPopupVisible_) {
         debugPopup_.SetBounds(layout.debugPopup);
+        debugPopup_.Update(ctx);
         debugPopup_.Render(ctx);
     }
 }

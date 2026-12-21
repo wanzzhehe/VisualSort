@@ -17,6 +17,23 @@ constexpr float kDebugContentTop = 56.0f;
 constexpr float kDebugBottomPad = 16.0f;
 }  // namespace
 
+DebugPopup::DebugPopup() {
+    clearButton_.SetLabel(L"清空");
+    closeButton_.SetLabel(L"关闭");
+    AddButton(clearButton_);
+    AddButton(closeButton_);
+}
+
+void DebugPopup::Update(const UiRenderContext& ctx) {
+    const UiLayout& layout = *ctx.layout;
+    const bool visible = ctx.model->debug.visible;
+    clearButton_.SetBounds(layout.debugClear);
+    clearButton_.SetVisible(visible);
+    closeButton_.SetBounds(layout.debugClose);
+    closeButton_.SetVisible(visible);
+    UpdateButtons(ctx);
+}
+
 void DebugPopup::Render(const UiRenderContext& ctx) const {
     const DebugModel& debug = ctx.model->debug;
     if (!debug.visible || !debug.text) return;
@@ -37,12 +54,8 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
                    RectF(box.X + 18.0f, box.Y + 11.0f, 220.0f, 30.0f), Rgb(pal::Text),
                    StringAlignmentNear, StringAlignmentCenter);
 
-    ButtonWidget clearButton;
-    clearButton.SetBounds(layout.debugClear);
-    clearButton.Render(ctx, ButtonId::DebugClear, L"清空", false, true, Icon::None);
-    ButtonWidget closeButton;
-    closeButton.SetBounds(layout.debugClose);
-    closeButton.Render(ctx, ButtonId::DebugClose, L"关闭", false, true, Icon::None);
+    clearButton_.Render(ctx);
+    closeButton_.Render(ctx);
 
     const RectF content(box.X + 16.0f, box.Y + kDebugContentTop,
                         box.Width - 32.0f, box.Height - kDebugContentTop - kDebugBottomPad);

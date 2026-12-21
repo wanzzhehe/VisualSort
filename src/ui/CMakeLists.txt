@@ -10,6 +10,7 @@ add_library(visualsort_ui STATIC
     editor/code_editor.cpp
     widgets/icon.cpp
     widgets/button.cpp
+    widgets/chip.cpp
     widgets/dropdown.cpp
     widgets/slider.cpp
     widgets/num_field.cpp

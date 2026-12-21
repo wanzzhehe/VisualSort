@@ -16,7 +16,6 @@ struct UiRenderContext {
     float mouseY = -1.0f;
     bool mouseInside = false;
     bool popupOpen = false;
-    ButtonId pressedButton = ButtonId::None;
 
     // Editor that should receive the blinking caret (nullptr = none).
     const void* activeEditor = nullptr;
@@ -32,9 +31,6 @@ struct UiRenderContext {
 
     bool IsHover(const Gdiplus::RectF& rect) const {
         return mouseInside && !popupOpen && rect.Contains(mouseX, mouseY);
-    }
-    bool IsPressed(const Gdiplus::RectF& rect, ButtonId id) const {
-        return pressedButton == id && IsHover(rect);
     }
 };
 

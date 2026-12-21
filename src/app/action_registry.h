@@ -31,7 +31,7 @@ private:
     std::function<void(Args...)> callback_;
 };
 
-// Registry mapping an id (e.g. ButtonId / DropdownId) to an action.
+// Registry mapping an id (e.g. DropdownId) to an action.
 template <typename Key, typename... Args>
 class ActionRegistry {
 public:

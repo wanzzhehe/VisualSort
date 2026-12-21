@@ -294,18 +294,6 @@ std::wstring App::DropdownDisplayText(DropdownId id) const {
     }
 }
 
-namespace {
-
-ui::ButtonId FieldButtonId(int index) {
-    static constexpr ui::ButtonId kFieldButtons[ui::FieldCount] = {
-        ui::ButtonId::FieldMin, ui::ButtonId::FieldMax, ui::ButtonId::FieldL,
-        ui::ButtonId::FieldR, ui::ButtonId::FieldSize, ui::ButtonId::FieldSpeed,
-        ui::ButtonId::FieldMaxSteps, ui::ButtonId::FieldTimeout};
-    return index >= 0 && index < ui::FieldCount ? kFieldButtons[index] : ui::ButtonId::None;
-}
-
-}  // namespace
-
 RectF AppLayout::DropdownTrigger(ui::DropdownId id) const {
     switch (id) {
         case ui::DropdownId::Distribution:    return ddDist;
@@ -336,44 +324,6 @@ bool AppLayout::HitSpeedSlider(float x, float y) const {
            y >= sliderSpeedTrack.Y - 14.0f && y <= sliderSpeedTrack.GetBottom() + 14.0f;
 }
 
-ui::ButtonId AppLayout::HitButton(float x, float y, ui::SideTab activeTab, const VolumeControl& volume) const {
-    if (volume.HitButton(x, y)) return ui::ButtonId::Sound;
-    if (btnStart.Contains(x, y)) return ui::ButtonId::Start;
-    if (btnStep.Contains(x, y)) return ui::ButtonId::Step;
-    if (btnSkip.Contains(x, y)) return ui::ButtonId::Skip;
-    if (btnReset.Contains(x, y)) return ui::ButtonId::Reset;
-    if (btnRegen.Contains(x, y)) return ui::ButtonId::Regen;
-    if (btnFullRange.Contains(x, y)) return ui::ButtonId::FullRange;
-    if (barStyleRounded.Contains(x, y)) return ui::ButtonId::BarStyleRounded;
-    if (barStyleSquare.Contains(x, y)) return ui::ButtonId::BarStyleSquare;
-    if (tabBuiltin.Contains(x, y)) return ui::ButtonId::TabBuiltin;
-    if (tabJsSort.Contains(x, y)) return ui::ButtonId::TabJsSort;
-    if (tabJsGenerator.Contains(x, y)) return ui::ButtonId::TabJsGenerator;
-    if (ddDist.Contains(x, y)) return ui::ButtonId::DropdownDist;
-
-    if (activeTab == ui::SideTab::Builtin) {
-        if (ddAlgo.Contains(x, y)) return ui::ButtonId::DropdownAlgo;
-    } else {
-        if (activeTab == ui::SideTab::JsSort) {
-            if (ddSortPreset.Contains(x, y)) return ui::ButtonId::DropdownSortPreset;
-            if (btnDebugPauseToggle.Contains(x, y)) return ui::ButtonId::DebugPauseToggle;
-        } else {
-            if (ddGenPreset.Contains(x, y)) return ui::ButtonId::DropdownGenPreset;
-            if (btnGenApply.Contains(x, y)) return ui::ButtonId::ApplyGenerator;
-        }
-        if (btnExternalEdit.Contains(x, y)) return ui::ButtonId::ExternalEdit;
-        if (btnDebugPopup.Contains(x, y)) return ui::ButtonId::DebugOpen;
-        if (btnImport.Contains(x, y)) return ui::ButtonId::ImportScript;
-        if (btnExport.Contains(x, y)) return ui::ButtonId::ExportScript;
-        if (editor.Contains(x, y)) return ui::ButtonId::Editor;
-    }
-
-    for (int i = 0; i < ui::FieldCount; ++i) {
-        if (fields[i].Contains(x, y)) return FieldButtonId(i);
-    }
-    return ui::ButtonId::None;
-}
-
 RectF App::DropdownTriggerRect(DropdownId id) const {
     return layout_.DropdownTrigger(id);
 }
@@ -391,14 +341,18 @@ int App::PopupItemAt(float x, float y) const {
     return index;
 }
 
-App::ButtonId App::HitButton(float x, float y) const {
-    if (debugPopupVisible_ && layout_.debugPopup.Contains(x, y)) {
-        if (layout_.debugClose.Contains(x, y)) return ButtonId::DebugClose;
-        if (layout_.debugClear.Contains(x, y)) return ButtonId::DebugClear;
-        return ButtonId::None;
+ui::ButtonWidget* App::HitButton(float x, float y) const {
+    // Topmost layers first: the debug popup swallows the pointer over its body.
+    if (debugPopupVisible_) {
+        if (ui::ButtonWidget* button = debugPopup_.HitButton(x, y)) return button;
+        if (layout_.debugPopup.Contains(x, y)) return nullptr;
     }
-    if (openDropdown_ != DropdownId::None) return ButtonId::None;
-    return layout_.HitButton(x, y, activeTab_, volume_);
+    if (openDropdown_ != DropdownId::None) return nullptr;
+    if (ui::ButtonWidget* button = headerPanel_.HitButton(x, y)) return button;
+    if (ui::ButtonWidget* button = chartPanel_.HitButton(x, y)) return button;
+    if (ui::ButtonWidget* button = playbackPanel_.HitButton(x, y)) return button;
+    if (ui::ButtonWidget* button = dataPanel_.HitButton(x, y)) return button;
+    return scriptPanel_.HitButton(x, y);
 }
 
 HCURSOR App::CursorAt(float x, float y) const {
@@ -416,7 +370,7 @@ HCURSOR App::CursorAt(float x, float y) const {
         if (layout_.fields[i].Contains(x, y)) return LoadCursorW(nullptr, IDC_IBEAM);
     }
     if (layout_.HitSizeSlider(x, y) || layout_.HitSpeedSlider(x, y)) return LoadCursorW(nullptr, IDC_HAND);
-    if (HitButton(x, y) != ButtonId::None) return LoadCursorW(nullptr, IDC_HAND);
+    if (HitButton(x, y) != nullptr) return LoadCursorW(nullptr, IDC_HAND);
     return LoadCursorW(nullptr, IDC_ARROW);
 }
 

@@ -101,7 +101,7 @@ void App::BeginFieldEdit(int fieldIndex) {
     if (fieldIndex < 0 || fieldIndex >= FieldCount) return;
     UnfocusEditor();
     fieldEditor_.Begin(fieldIndex);
-    pressedButton_ = ButtonId::None;
+    ClearPressedButton();
     Redraw();
 }
 

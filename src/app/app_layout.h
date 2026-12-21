@@ -17,7 +17,6 @@ public:
     Gdiplus::RectF PopupRect(ui::DropdownId id, int itemCount, float logicalH) const;
     bool HitSizeSlider(float x, float y) const;
     bool HitSpeedSlider(float x, float y) const;
-    ui::ButtonId HitButton(float x, float y, ui::SideTab activeTab, const VolumeControl& volume) const;
 
     Gdiplus::RectF stats[4];
     Gdiplus::RectF chart;

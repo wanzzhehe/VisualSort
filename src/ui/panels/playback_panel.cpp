@@ -21,6 +21,37 @@ float SpeedToT(double speed) {
 
 }  // namespace
 
+PlaybackPanel::PlaybackPanel() {
+    startButton_.SetPrimary(true);
+    startButton_.SetIcon(Icon::Play);
+    stepButton_.SetLabel(L"单步");
+    stepButton_.SetIcon(Icon::Step);
+    skipButton_.SetLabel(L"直接完成");
+    skipButton_.SetIcon(Icon::Skip);
+    resetButton_.SetLabel(L"重置");
+    resetButton_.SetIcon(Icon::Reset);
+
+    AddButton(startButton_);
+    AddButton(stepButton_);
+    AddButton(skipButton_);
+    AddButton(resetButton_);
+}
+
+void PlaybackPanel::Update(const UiRenderContext& ctx) {
+    const UiLayout& layout = *ctx.layout;
+    const PlaybackModel& model = ctx.model->playback;
+
+    startButton_.SetBounds(layout.btnStart);
+    startButton_.SetLabel(model.startLabel);
+    startButton_.SetIcon(static_cast<Icon>(model.startIcon));
+    stepButton_.SetBounds(layout.btnStep);
+    stepButton_.SetEnabled(model.canStep);
+    skipButton_.SetBounds(layout.btnSkip);
+    skipButton_.SetEnabled(model.canSkip);
+    resetButton_.SetBounds(layout.btnReset);
+    UpdateButtons(ctx);
+}
+
 void PlaybackPanel::RenderContent(const UiRenderContext& ctx) const {
     Graphics& g = ctx.g;
     const Fonts& fonts = ctx.fonts;
@@ -28,22 +59,10 @@ void PlaybackPanel::RenderContent(const UiRenderContext& ctx) const {
     const PlaybackModel& model = ctx.model->playback;
     const RectF& bar = bounds_;
 
-    ButtonWidget startButton;
-    startButton.SetBounds(layout.btnStart);
-    startButton.Render(ctx, ButtonId::Start, model.startLabel, true, true,
-                       static_cast<Icon>(model.startIcon));
-
-    ButtonWidget stepButton;
-    stepButton.SetBounds(layout.btnStep);
-    stepButton.Render(ctx, ButtonId::Step, L"单步", false, model.canStep, Icon::Step);
-
-    ButtonWidget skipButton;
-    skipButton.SetBounds(layout.btnSkip);
-    skipButton.Render(ctx, ButtonId::Skip, L"直接完成", false, model.canSkip, Icon::Skip);
-
-    ButtonWidget resetButton;
-    resetButton.SetBounds(layout.btnReset);
-    resetButton.Render(ctx, ButtonId::Reset, L"重置", false, true, Icon::Reset);
+    startButton_.Render(ctx);
+    stepButton_.Render(ctx);
+    skipButton_.Render(ctx);
+    resetButton_.Render(ctx);
 
     // Step counter between reset and speed controls.
     {

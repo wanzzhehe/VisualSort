@@ -96,8 +96,25 @@ std::wstring StateBadgeText(PlayState state) {
 
 }  // namespace
 
+ChartPanel::ChartPanel() {
+    roundedCornerButton_.SetLabel(L"圆角");
+    squareCornerButton_.SetLabel(L"方角");
+    AddButton(roundedCornerButton_);
+    AddButton(squareCornerButton_);
+}
+
 ChartPanel::~ChartPanel() {
     ReleaseSprites();
+}
+
+void ChartPanel::Update(const UiRenderContext& ctx) {
+    const UiLayout& layout = *ctx.layout;
+    const BarCornerStyle style = ctx.model->chart.cornerStyle;
+    roundedCornerButton_.SetBounds(layout.barStyleRounded);
+    roundedCornerButton_.SetSelected(style == BarCornerStyle::Rounded);
+    squareCornerButton_.SetBounds(layout.barStyleSquare);
+    squareCornerButton_.SetSelected(style == BarCornerStyle::Square);
+    UpdateButtons(ctx);
 }
 
 void ChartPanel::ReleaseSprites() const {
@@ -406,21 +423,8 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
         DrawTextInRect(g, L"柱角", fonts.tiny, RectF(container.X - 36.0f, container.Y, 30.0f, container.Height),
                        Rgb(pal::TextMuted), StringAlignmentFar, StringAlignmentCenter);
 
-        auto drawSegment = [&](const RectF& r, const wchar_t* label, bool selected, ButtonId id) {
-            const bool hover = ctx.IsHover(r);
-            const bool pressed = ctx.IsPressed(r, id);
-            if (selected) {
-                FillRoundedRect(g, r, 6.0f, Rgb(0x30498B));
-                DrawRoundedRect(g, r, 6.0f, Rgb(0x5E80E2, 220), 1.0f);
-            } else {
-                FillRoundedRect(g, r, 6.0f, pressed ? Rgb(0x14203A) : (hover ? Rgb(0x182744) : Rgb(0x0F1A2E)));
-                DrawRoundedRect(g, r, 6.0f, hover ? Rgb(0x344970) : Rgb(0x22314D), 1.0f);
-            }
-            DrawTextCentered(g, label, fonts.smallBold, r.X + r.Width * 0.5f, r.Y + r.Height * 0.5f,
-                             selected ? Color(248, 250, 255) : (hover ? Rgb(0xD9E3F7) : Rgb(0x8FA0BF)));
-        };
-        drawSegment(rr, L"圆角", model.cornerStyle == BarCornerStyle::Rounded, ButtonId::BarStyleRounded);
-        drawSegment(rs, L"方角", model.cornerStyle == BarCornerStyle::Square, ButtonId::BarStyleSquare);
+        roundedCornerButton_.Render(ctx);
+        squareCornerButton_.Render(ctx);
     }
 
     // State badge.

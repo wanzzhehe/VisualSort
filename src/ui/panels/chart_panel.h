@@ -4,6 +4,7 @@
 #include <deque>
 
 #include "ui/core/panel.h"
+#include "ui/widgets/chip.h"
 
 namespace vs::ui {
 
@@ -12,10 +13,16 @@ namespace vs::ui {
 // style toggle (rounded / square).
 class ChartPanel : public Panel {
 public:
-    ChartPanel() = default;
+    ChartPanel();
     ~ChartPanel() override;
     ChartPanel(const ChartPanel&) = delete;
     ChartPanel& operator=(const ChartPanel&) = delete;
+
+    ChipWidget& RoundedCornerButton() { return roundedCornerButton_; }
+    ChipWidget& SquareCornerButton() { return squareCornerButton_; }
+
+    // Refreshes the corner-style toggle from the current frame (call before Render).
+    void Update(const UiRenderContext& ctx);
 
     // True while header metadata chips are animating towards their target
     // widths; the app frame loop keeps scheduling frames until it settles.
@@ -25,6 +32,9 @@ protected:
     void RenderContent(const UiRenderContext& ctx) const override;
 
 private:
+    ChipWidget roundedCornerButton_{ChipWidget::Style::Segment};
+    ChipWidget squareCornerButton_{ChipWidget::Style::Segment};
+
     struct CornerSprite {
         HDC dc = nullptr;
         HBITMAP bitmap = nullptr;

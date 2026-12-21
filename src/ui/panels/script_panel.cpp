@@ -34,6 +34,80 @@ void DrawFlatPanel(Graphics& g, const RectF& r, const Color& fill, const Color& 
 
 }  // namespace
 
+ScriptPanel::ScriptPanel() {
+    builtinTab_.SetLabel(L"内置算法");
+    jsSortTab_.SetLabel(L"JS 排序");
+    jsGeneratorTab_.SetLabel(L"JS 生成器");
+    importButton_.SetLabel(L"导入");
+    exportButton_.SetLabel(L"导出");
+    externalEditButton_.SetLabel(L"外部编辑");
+    debugOutputButton_.SetLabel(L"调试输出");
+    debugPauseToggle_.SetLabel(L"Debug.Pause");
+    applyGeneratorButton_.SetLabel(L"生成");
+    applyGeneratorButton_.SetPrimary(true);
+
+    // Front-to-back hit-test order: tabs, then the controls of the active tab.
+    AddButton(builtinTab_);
+    AddButton(jsSortTab_);
+    AddButton(jsGeneratorTab_);
+    AddButton(algorithmDropdown_);
+    AddButton(sortPresetDropdown_);
+    AddButton(debugPauseToggle_);
+    AddButton(generatorPresetDropdown_);
+    AddButton(applyGeneratorButton_);
+    AddButton(externalEditButton_);
+    AddButton(debugOutputButton_);
+    AddButton(importButton_);
+    AddButton(exportButton_);
+}
+
+void ScriptPanel::Update(const UiRenderContext& ctx) {
+    const UiLayout& layout = *ctx.layout;
+    const ScriptModel& script = ctx.model->script;
+    const bool builtin = script.activeTab == SideTab::Builtin;
+    const bool sort = script.activeTab == SideTab::JsSort;
+    const bool generator = script.activeTab == SideTab::JsGenerator;
+    const bool scriptTab = sort || generator;
+
+    builtinTab_.SetBounds(layout.tabBuiltin);
+    builtinTab_.SetSelected(builtin);
+    jsSortTab_.SetBounds(layout.tabJsSort);
+    jsSortTab_.SetSelected(sort);
+    jsGeneratorTab_.SetBounds(layout.tabJsGenerator);
+    jsGeneratorTab_.SetSelected(generator);
+
+    // Controls that only exist on some tabs are hidden elsewhere; hidden
+    // widgets are neither drawn nor hit-tested.
+    algorithmDropdown_.SetBounds(layout.ddAlgo);
+    algorithmDropdown_.SetVisible(builtin);
+    algorithmDropdown_.SetLabel(script.algorithmText);
+    algorithmDropdown_.SetOpen(script.openDropdown == DropdownId::Algorithm);
+    sortPresetDropdown_.SetBounds(layout.ddSortPreset);
+    sortPresetDropdown_.SetVisible(sort);
+    sortPresetDropdown_.SetLabel(script.sortPresetText);
+    sortPresetDropdown_.SetOpen(script.openDropdown == DropdownId::SortPreset);
+    generatorPresetDropdown_.SetBounds(layout.ddGenPreset);
+    generatorPresetDropdown_.SetVisible(generator);
+    generatorPresetDropdown_.SetLabel(script.genPresetText);
+    generatorPresetDropdown_.SetOpen(script.openDropdown == DropdownId::GeneratorPreset);
+
+    debugPauseToggle_.SetBounds(layout.btnDebugPauseToggle);
+    debugPauseToggle_.SetVisible(sort);
+    debugPauseToggle_.SetOn(script.debugPauseEnabled);
+    applyGeneratorButton_.SetBounds(layout.btnGenApply);
+    applyGeneratorButton_.SetVisible(generator);
+
+    importButton_.SetBounds(layout.btnImport);
+    importButton_.SetVisible(scriptTab);
+    exportButton_.SetBounds(layout.btnExport);
+    exportButton_.SetVisible(scriptTab);
+    externalEditButton_.SetBounds(layout.btnExternalEdit);
+    externalEditButton_.SetVisible(scriptTab);
+    debugOutputButton_.SetBounds(layout.btnDebugPopup);
+    debugOutputButton_.SetVisible(scriptTab);
+    UpdateButtons(ctx);
+}
+
 void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     Graphics& g = ctx.g;
     const Fonts& fonts = ctx.fonts;
@@ -48,22 +122,9 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     DrawTextInRect(g, L"算法与脚本", fonts.cardTitle, RectF(bx, by + 10.0f, 200.0f, 26.0f), Rgb(pal::Text),
                    StringAlignmentNear, StringAlignmentCenter);
 
-    auto drawTab = [&](const RectF& r, bool active, bool hover, const wchar_t* label) {
-        if (active) {
-            FillRoundedRect(g, r, 10.0f, Rgb(0x30498B));
-            DrawRoundedRect(g, r, 10.0f, Rgb(0x5E80E2, 220), 1.2f);
-        } else {
-            FillRoundedRect(g, r, 10.0f, hover ? Rgb(0x182744) : Rgb(0x101A2E));
-            DrawRoundedRect(g, r, 10.0f, hover ? Rgb(0x344970) : Rgb(0x243350), 1.0f);
-        }
-        DrawTextCentered(g, label, fonts.tab, r.X + r.Width * 0.5f, r.Y + r.Height * 0.5f,
-                         active ? Color(248, 250, 255) : (hover ? Rgb(0xD9E3F7) : Rgb(0x8FA0BF)));
-    };
-
-    drawTab(layout.tabBuiltin, script.activeTab == SideTab::Builtin, ctx.IsHover(layout.tabBuiltin), L"内置算法");
-    drawTab(layout.tabJsSort, script.activeTab == SideTab::JsSort, ctx.IsHover(layout.tabJsSort), L"JS 排序");
-    drawTab(layout.tabJsGenerator, script.activeTab == SideTab::JsGenerator, ctx.IsHover(layout.tabJsGenerator),
-            L"JS 生成器");
+    builtinTab_.Render(ctx);
+    jsSortTab_.Render(ctx);
+    jsGeneratorTab_.Render(ctx);
     if (script.generatorErrorActive) {
         FillCircle(g, layout.tabJsGenerator.GetRight() - 12.0f, layout.tabJsGenerator.Y + 12.0f, 3.2f,
                    Rgb(pal::Red));
@@ -132,26 +193,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         timeoutWidget.SetBounds(timeoutField);
         timeoutWidget.Render(ctx, std::to_wstring(script.scriptTimeoutMs),
                              data.editingField == FieldTimeout, data.editBuffer, data.editSelectAll);
-        if (script.activeTab == SideTab::JsSort) {
-            const RectF& r = layout.btnDebugPauseToggle;
-            const bool on = script.debugPauseEnabled;
-            const bool hover = ctx.IsHover(r);
-            const bool pressed = ctx.IsPressed(r, ButtonId::DebugPauseToggle);
-            const Color bg = on ? (hover ? Rgb(0x163447) : Rgb(0x112B3B))
-                                : (pressed ? Rgb(0x0D1526) : (hover ? Rgb(0x182744) : Rgb(0x101A2E)));
-            const Color border = on ? Rgb(pal::Cyan, hover ? 190 : 130)
-                                    : (hover ? Rgb(0x344970) : Rgb(0x243350));
-            const Color fg = on ? Rgb(0xC4EEFF) : (hover ? Rgb(0xD9E3F7) : Rgb(0x8FA0BF));
-            FillRoundedRect(g, r, 10.0f, bg);
-            DrawRoundedRect(g, r, 10.0f, border, 1.0f);
-            DrawTextInRect(g, L"Debug.Pause", fonts.tinyBold,
-                           RectF(r.X + 7.0f, r.Y, r.Width - 37.0f, r.Height), fg,
-                           StringAlignmentNear, StringAlignmentCenter, true);
-            const RectF track(r.GetRight() - 6.0f - 22.0f, r.Y + (r.Height - 12.0f) * 0.5f, 22.0f, 12.0f);
-            FillRoundedRect(g, track, 6.0f, on ? Rgb(pal::Cyan, 150) : Rgb(0x22314D));
-            FillCircle(g, on ? track.GetRight() - 5.5f : track.X + 5.5f, track.Y + 6.0f, 3.8f,
-                       on ? Rgb(0xEAFBFF) : Rgb(0x8FA0BF));
-        }
+        debugPauseToggle_.Render(ctx);
     };
 
     auto drawGeneratorApi = [&]() {
@@ -181,9 +223,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     if (script.activeTab == SideTab::Builtin) {
         DrawTextInRect(g, L"选择算法", fonts.small, RectF(bx, labelY, 200.0f, 16.0f), Rgb(pal::TextSecondary),
                        StringAlignmentNear, StringAlignmentCenter);
-        DropdownWidget algorithmDropdown;
-        algorithmDropdown.SetBounds(layout.ddAlgo);
-        algorithmDropdown.Render(ctx, script.algorithmText, script.openDropdown == DropdownId::Algorithm);
+        algorithmDropdown_.Render(ctx);
 
         const RectF info = layout.info;
         DrawFlatPanel(g, info, Rgb(0x0C1526), Rgb(0x1E2D49));
@@ -261,21 +301,11 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     if (script.activeTab == SideTab::JsSort) {
         DrawTextInRect(g, L"预设脚本", fonts.small, RectF(bx, labelY, 100.0f, 16.0f), Rgb(pal::TextSecondary),
                        StringAlignmentNear, StringAlignmentCenter);
-        DropdownWidget presetDropdown;
-        presetDropdown.SetBounds(layout.ddSortPreset);
-        presetDropdown.Render(ctx, script.sortPresetText, script.openDropdown == DropdownId::SortPreset);
-        ButtonWidget importButton;
-        importButton.SetBounds(layout.btnImport);
-        importButton.Render(ctx, ButtonId::ImportScript, L"导入", false, true, Icon::None);
-        ButtonWidget exportButton;
-        exportButton.SetBounds(layout.btnExport);
-        exportButton.Render(ctx, ButtonId::ExportScript, L"导出", false, true, Icon::None);
-        ButtonWidget externalButton;
-        externalButton.SetBounds(layout.btnExternalEdit);
-        externalButton.Render(ctx, ButtonId::ExternalEdit, L"外部编辑", false, true, Icon::None);
-        ButtonWidget debugButton;
-        debugButton.SetBounds(layout.btnDebugPopup);
-        debugButton.Render(ctx, ButtonId::DebugOpen, L"调试输出", false, true, Icon::None);
+        sortPresetDropdown_.Render(ctx);
+        importButton_.Render(ctx);
+        exportButton_.Render(ctx);
+        externalEditButton_.Render(ctx);
+        debugOutputButton_.Render(ctx);
         drawScriptLimits();
 
         if (script.sortEditor) script.sortEditor->Render(ctx);
@@ -311,25 +341,13 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
                        StringAlignmentFar, StringAlignmentCenter, true);
     }
     {
-        ButtonWidget externalButton;
-        externalButton.SetBounds(layout.btnExternalEdit);
-        externalButton.Render(ctx, ButtonId::ExternalEdit, L"外部编辑", false, true, Icon::None);
-        ButtonWidget debugButton;
-        debugButton.SetBounds(layout.btnDebugPopup);
-        debugButton.Render(ctx, ButtonId::DebugOpen, L"调试输出", false, true, Icon::None);
+        externalEditButton_.Render(ctx);
+        debugOutputButton_.Render(ctx);
     }
-    DropdownWidget genDropdown;
-    genDropdown.SetBounds(layout.ddGenPreset);
-    genDropdown.Render(ctx, script.genPresetText, script.openDropdown == DropdownId::GeneratorPreset);
-    ButtonWidget importButton;
-    importButton.SetBounds(layout.btnImport);
-    importButton.Render(ctx, ButtonId::ImportScript, L"导入", false, true, Icon::None);
-    ButtonWidget exportButton;
-    exportButton.SetBounds(layout.btnExport);
-    exportButton.Render(ctx, ButtonId::ExportScript, L"导出", false, true, Icon::None);
-    ButtonWidget applyButton;
-    applyButton.SetBounds(layout.btnGenApply);
-    applyButton.Render(ctx, ButtonId::ApplyGenerator, L"生成", true, true, Icon::None);
+    generatorPresetDropdown_.Render(ctx);
+    importButton_.Render(ctx);
+    exportButton_.Render(ctx);
+    applyGeneratorButton_.Render(ctx);
     drawScriptLimits();
 
     if (script.genEditor) script.genEditor->Render(ctx);

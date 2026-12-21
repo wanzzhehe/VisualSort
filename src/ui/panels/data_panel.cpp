@@ -12,6 +12,28 @@ namespace vs::ui {
 
 using namespace Gdiplus;
 
+DataPanel::DataPanel() {
+    regenButton_.SetLabel(L"重新生成");
+    regenButton_.SetIcon(Icon::Regen);
+    fullRangeButton_.SetLabel(L"全部");
+
+    AddButton(regenButton_);
+    AddButton(fullRangeButton_);
+    AddButton(distDropdown_);
+}
+
+void DataPanel::Update(const UiRenderContext& ctx) {
+    const UiLayout& layout = *ctx.layout;
+    const DataModel& data = ctx.model->data;
+
+    regenButton_.SetBounds(layout.btnRegen);
+    fullRangeButton_.SetBounds(layout.btnFullRange);
+    distDropdown_.SetBounds(layout.ddDist);
+    distDropdown_.SetLabel(data.distributionText);
+    distDropdown_.SetOpen(ctx.model->script.openDropdown == DropdownId::Distribution);
+    UpdateButtons(ctx);
+}
+
 void DataPanel::RenderContent(const UiRenderContext& ctx) const {
     Graphics& g = ctx.g;
     const Fonts& fonts = ctx.fonts;
@@ -26,9 +48,7 @@ void DataPanel::RenderContent(const UiRenderContext& ctx) const {
     DrawTextInRect(g, L"数据与范围", fonts.cardTitle, RectF(ax, ay + 10.0f, 160.0f, 26.0f), Rgb(pal::Text),
                    StringAlignmentNear, StringAlignmentCenter);
 
-    ButtonWidget regenButton;
-    regenButton.SetBounds(layout.btnRegen);
-    regenButton.Render(ctx, ButtonId::Regen, L"重新生成", false, true, Icon::Regen);
+    regenButton_.Render(ctx);
 
     // Size label, editable size field + unit, and slider.
     DrawTextInRect(g, L"数据规模", fonts.label, RectF(ax, ay + 42.0f, 100.0f, 18.0f), Rgb(pal::TextSecondary),
@@ -56,9 +76,7 @@ void DataPanel::RenderContent(const UiRenderContext& ctx) const {
     DrawTextInRect(g, L"数值范围", fonts.small, RectF(vx, ay + 89.0f, aw - (vx - ax), 16.0f),
                    Rgb(pal::TextSecondary), StringAlignmentNear, StringAlignmentCenter);
 
-    DropdownWidget distDropdown;
-    distDropdown.SetBounds(layout.ddDist);
-    distDropdown.Render(ctx, data.distributionText, ctx.model->script.openDropdown == DropdownId::Distribution);
+    distDropdown_.Render(ctx);
 
     const std::wstring fieldTexts[4] = {
         std::to_wstring(data.valueMin), std::to_wstring(data.valueMax),
@@ -77,9 +95,7 @@ void DataPanel::RenderContent(const UiRenderContext& ctx) const {
     // Sorting range.
     DrawTextInRect(g, L"排序范围", fonts.label, RectF(ax, ay + 156.0f, 120.0f, 18.0f), Rgb(pal::TextSecondary),
                    StringAlignmentNear, StringAlignmentCenter);
-    ButtonWidget fullButton;
-    fullButton.SetBounds(layout.btnFullRange);
-    fullButton.Render(ctx, ButtonId::FullRange, L"全部", false, true, Icon::None);
+    fullRangeButton_.Render(ctx);
 
     {
         const float sx = (layout.fields[FieldL].GetRight() + layout.fields[FieldR].X) * 0.5f;

@@ -4,6 +4,14 @@
 
 ## 开发记录
 
+### 按钮组件回调化与移除 ButtonId 分派
+- `ButtonWidget` 从“每帧临时创建、只负责绘制”的绘制助手改为长期存在的交互组件：内部持有事件回调 `OnClick` / `OnPress` / `OnRelease` / `OnHover`（`SetOnClick` / `SetOnPress` / `SetOnRelease` / `SetOnHover`），自行维护 `pressed_` / `hovered_` / `enabled_` / `visible_` / 标签 / 图标 / 主次样式状态，并由 `Press()` → `Release(inside)` → `Click()` 驱动激活：`Press()` 触发 `OnPress`（禁用或隐藏时拒绝按下），`Release(inside)` 触发 `OnRelease` 并在指针仍在按钮内时触发 `OnClick`，`Click()` 供键盘快捷键等程序化激活复用同一 `OnClick`；`OnHover` 在 `TrackHover(ctx)` / `SetHovered()` 检测到进入 / 离开变化时触发。
+- 删除 `ButtonId` 枚举、`ActionRegistry<ButtonId>`、`App::ActivateButton` 与 `AppLayout::HitButton` 的 id 命中测试；`app_commands.cpp` 的 `BindWidgetCallbacks()` 在启动时直接为每个按钮绑定回调。`App::pressedButton_` 改为 `ui::ButtonWidget*`，鼠标按下记录被按下的组件指针，抬起时调用其 `Release(HitButton(x,y) == pressed)`；键盘空格 / S / F / R 直接调用对应按钮的 `Click()`，与鼠标点击走同一条回调路径。下拉选择仍由 `ActionRegistry<DropdownId, int>` 注册。
+- `UiComponent` 新增 `AddButton()` 注册交互子控件、`HitButton(x, y)` 按注册顺序（从前到后）返回命中的子按钮、`UpdateButtons(ctx)` 批量刷新子按钮的悬停状态；各面板在非 const 的 `Update(ctx)` 中同步子控件几何、选中 / 打开 / 可见状态与标签，再在 const 的 `Render()` / `RenderContent()` 中绘制自身。
+- 新增 `ui/widgets/chip.h/.cpp` 承载自绘切换类控件：`ChipWidget`（`Style::Tab` 侧栏标签、`Style::Segment` 柱角切换）、`SwitchChipWidget`（`Debug.Pause` 开关）、`SoundToggleWidget`（顶栏音效开关）；`DropdownWidget` 改为继承 `ButtonWidget`，改为内部持有标签与打开状态。脚本面板、图表面板、顶栏、数据面板、播放面板与调试输出弹窗分别持有各自的常驻控件成员，按标签页显示 / 隐藏，点击直接触发控件自身回调。
+- 对外观细节保持一致：标签、下拉触发框、柱角分段、开关、音效开关的配色 / 圆角 / 字体与原先的面板内联绘制一致；播放快速帧路径仍只刷新统计 / 图表 / 播放条，并同步更新其子控件的几何与选中状态。
+- 新增 `ui.button_widget` 测试套件（`tests/ui/test_button_widget.cpp`），覆盖按下 / 释放 / 点击协议、禁用与隐藏拦截、悬停进入 / 离开与弹出层抑制、组件命中顺序与回退、`PlaybackPanel` 按钮回调及禁用状态联动。
+
 ### 移除 JS 数据生成器数据 Trace
 - 已移除自定义 JS 生成器数据 Trace（`GeneratorTrace` 模块、界面“数据 Trace”开关及 `visualsort_generator_trace.csv` 输出），脚本调试统一使用 `Debug.Print(...)`。
 - 可选帧耗时 Trace（`frame_trace` 与 `visualsort_trace.csv`）保持不变。
@@ -31,7 +39,7 @@
 - 在 QuickJS 的排序与数据生成器两个运行上下文中注册全局 `Debug` 对象及 `Debug.Print(...)`、`Debug.Println(...)`、`Debug.Pause()` 方法。
 - 参数按字符串转换并用空格拼接；`Debug.Print` 不附加换行，`Debug.Println` 追加 `\n`。输出到 `OutputDebugStringW`（前缀 `[VisualSort JS] `），并以原始文本流记录在运行结果的 `debugOutput` 字符串中；不产生排序步骤、不影响统计计数。
 - 排序脚本的 `Debug.Pause()` 通过 `Recorder::debugPause()` 在步骤序列中按调用顺序插入 `StepType::DebugPause` 标记（无统计计数、受最大步数上限约束）；数据生成器运行时的 `Debug.Pause()` 为空操作。
-- JS 排序页“超时(ms)”输入框右侧新增 `Debug.Pause` 开关（`ButtonId::DebugPauseToggle`，默认开启）。关闭时 `RunJavaScriptSort(..., debugPauseEnabled=false)` 让 `Debug.Pause()` 不记录标记；回放 / 单步遇到旧步骤中的暂停标记也会自动跳过继续执行。切换时设置 `algorithmChangePending_`，完成后的再次播放会按新开关重新录制步骤。
+- JS 排序页“超时(ms)”输入框右侧新增 `Debug.Pause` 开关（`SwitchChipWidget`，默认开启）。关闭时 `RunJavaScriptSort(..., debugPauseEnabled=false)` 让 `Debug.Pause()` 不记录标记；回放 / 单步遇到旧步骤中的暂停标记也会自动跳过继续执行。切换时设置 `algorithmChangePending_`，完成后的再次播放会按新开关重新录制步骤。
 - 调整脚本限制行布局：缩小“最大步数”与“超时(ms)”标签和输入框宽度、把超时字段紧贴提示文字（间距由约 27px 缩至约 5px），并将侧栏最小宽度从 340 提升到 390 以保证开关不重叠。
 - 播放回放遇到 `StepType::DebugPause` 时在 `App::PumpAnimation()` 中直接跳过该标记并立刻将状态设为 `Paused`、清空待播放音频、中断当前帧剩余步骤，不覆盖上一步的 `activeStep_` / `activeOpText_` / 高亮动画，保持与单步暂停相同的上一步操作展示；单步执行遇到暂停标记同样只跳过标记并保持暂停。点击继续 / 单步从后续步骤恢复；若暂停标记位于末尾，继续时会进入校验流程；“直接完成”跳过暂停标记直接完成。
 - `App::HandleStep()` 单步应用完序列最后一个操作后不再调用 `FinishPlayback()`，而是保持 `Paused` 与最后一步高亮；再次点击继续或单步时才进入校验流程。
@@ -107,10 +115,10 @@ VisualSort/
 │  ├─ app/                        应用控制器（按职责拆分，均实现 App 的成员函数）
 │  │  ├─ app.h                    控制器声明与状态
 │  │  ├─ app.cpp                  构造 / 析构与核心访问
-│  │  ├─ app_layout.h/.cpp        组合式布局控制器 AppLayout：控件矩形、弹层几何与按钮 / 滑块命中测试
+│  │  ├─ app_layout.h/.cpp        组合式布局控制器 AppLayout：控件矩形、弹层几何与滑块命中几何
 │  │  ├─ field_editor.h/.cpp      组合式数值输入控制器 FieldEditor：字段文本、编辑缓冲与输入解析
 │  │  ├─ app_actions.cpp          数据生成、字段提交、脚本文件读写等动作实现
-│  │  ├─ app_commands.cpp         按钮 / 下拉动作注册表与命令分发
+│  │  ├─ app_commands.cpp         控件回调绑定（BindWidgetCallbacks）与下拉项注册
 │  │  ├─ action_registry.h        Action 基类、CallbackAction 与通用 ActionRegistry
 │  │  ├─ volume_control.h/.cpp    组合式音量控制器：浮层开关 / 拖拽 / 滚轮 / 小区域覆盖层缓存
 │  │  ├─ app_playback.cpp         步骤准备、动画推进与播放控制
@@ -126,7 +134,7 @@ VisualSort/
 │  ├─ audio/                      WinMM waveOut 音符合成器（支持音量）
 │  └─ ui/                         自绘 UI 组件树
 │     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、numeric_ranges、theme、gdi_utils
-│     ├─ widgets/                 通用控件：ButtonWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
+│     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
 │     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
 │     ├─ overlays/                浮层：PopupMenu、Tooltip、VolumePopup
 │     ├─ editor/                  CodeEditor（继承 UiComponent）
@@ -141,7 +149,8 @@ VisualSort/
 │  ├─ support/                    test_harness.h（套件注册/断言）与 test_runner.cpp（唯一 main）
 │  ├─ sorting/                    test_recorder.cpp、test_builtin_algorithms.cpp
 │  ├─ data/                       test_distributions.cpp
-│  └─ scripting/                  test_js_sort.cpp、test_js_generator.cpp
+│  ├─ scripting/                  test_js_sort.cpp、test_js_generator.cpp
+│  └─ ui/                         test_ui_numeric.cpp、test_button_widget.cpp
 ├─ resources/                     图标、DPI 清单、资源脚本
 ├─ tools/                         图标生成与 UI 自动化辅助脚本（开发用）
 └─ docs/                          README 截图
@@ -152,7 +161,7 @@ VisualSort/
 `App` 只负责状态、布局、输入与命中测试；绘制全部委托给 `src/ui` 下的组件。`App::Render` 每帧构建 `UiLayout`（逻辑坐标快照）与 `UiModel`（纯视图数据），通过 `UiRenderContext` 传给组件。
 
 ```
-UiComponent（核心基类：bounds、SetBounds、Render(ctx)）
+UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitButton / UpdateButtons）
 ├─ Panel（圆角卡片背景缓存 + AlphaBlend；子类只实现 RenderContent）
 │  ├─ ChartPanel            柱状图、图例、操作条、刻度
 │  ├─ PlaybackPanel         播放按钮、步数、速度滑块/输入框、进度线
@@ -166,9 +175,12 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)）
 ├─ PopupMenu                下拉弹出列表浮层
 ├─ Tooltip                 柱状图悬停提示浮层
 ├─ VolumePopup              悬停音效按钮时弹出的音量条浮层
-└─ Widgets（可复用绘制控件，重载 Render 并补充内容参数）
-   ├─ ButtonWidget          主按钮 / 次按钮 / 禁用 / 按下 / 悬停 / 图标
-   ├─ DropdownWidget        下拉触发框
+└─ Widgets（可复用控件）
+   ├─ ButtonWidget          交互按钮基类：OnClick / OnPress / OnRelease / OnHover 回调、按下 / 悬停 / 禁用 / 可见状态；主按钮 / 次按钮外观
+   ├─ ChipWidget            可选芯片（Style::Tab 标签 / Style::Segment 分段切换）
+   ├─ SwitchChipWidget      带开关轨道的切换胶囊（Debug.Pause 开关）
+   ├─ SoundToggleWidget     顶栏音效开关胶囊
+   ├─ DropdownWidget        下拉触发框（继承 ButtonWidget，内部持有标签与展开状态）
    ├─ SliderWidget          滑轨、渐变进度、滑块手柄
    ├─ NumFieldWidget        可编辑数字框
    └─ StatCardWidget（见上）
@@ -176,8 +188,8 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)）
 
 - `ui/core/` 只包含基础抽象与数据（`UiComponent`、`Panel`、`UiRenderContext`、`UiLayout`、`UiModel`、`ui_types`、`theme`、`gdi_utils`），不依赖 App 或排序实现。
 - 每个面板 / 浮层 / 控件在独立文件中实现，功能模块一目了然；`app/app_render.cpp` 仅剩视图模型组装与组件调用，`app.cpp` 原单体控制器已按布局 / 动作 / 播放 / 输入拆分为多个实现文件。
-- App 层按钮与下拉选择不再使用大 `switch`：`Action<Args...>` 抽象基类 + `CallbackAction` 回调实现 + 泛型 `ActionRegistry<Key, Args...>` 注册表；`app_commands.cpp` 在启动时注册所有按钮和下拉命令，`ActivateButton` / `ApplyDropdown` 只做注册表分发。数值范围规则（数值上下限、L/R 范围、数据规模与速度、滑块映射）统一收敛在 `ui/core/numeric_ranges.h`。
-- App 通过组合持有功能模块而非堆积状态：`VolumeControl` 封装音效浮层的全部状态（开关、拖拽、滚轮、几何、小区域 underlay 缓存与覆盖层绘制）；`AppLayout` 封装全部控件矩形、布局计算与几何命中测试；`FieldEditor` 封装 6 个数值字段的显示文本、编辑缓冲与输入解析；`AudioEngine` 负责音频输出，`ActionRegistry` 负责命令注册分发，`UiComponent` 树负责绘制；`App` 只做协调与转发。
+- 按钮类控件由组件自身持有回调与交互状态：面板持有常驻控件成员并在 `Update(ctx)`（非 const，渲染前调用）中同步几何、可见性、选中 / 展开状态与标签；鼠标命中由 `UiComponent::HitButton` 按注册顺序返回控件指针，`App` 只负责按下 / 释放转发与设置捕获，不再维护 `ButtonId` 或按钮 id → 动作表。下拉选择项仍使用 `Action<Args...>` + `CallbackAction` + `ActionRegistry<DropdownId, int>`，`app_commands.cpp` 在启动时绑定控件回调并注册下拉项。数值范围规则（数值上下限、L/R 范围、数据规模与速度、滑块映射）统一收敛在 `ui/core/numeric_ranges.h`。
+- App 通过组合持有功能模块而非堆积状态：`VolumeControl` 封装音效浮层的全部状态（开关、拖拽、滚轮、几何、小区域 underlay 缓存与覆盖层绘制）；`AppLayout` 封装全部控件矩形与布局计算；`FieldEditor` 封装 8 个数值字段的显示文本、编辑缓冲与输入解析；`AudioEngine` 负责音频输出，`ActionRegistry` 负责下拉项注册分发，`UiComponent` 树负责绘制与按钮交互；`App` 只做协调与转发。
 
 ## CMake 组织
 
@@ -211,4 +223,5 @@ ctest --test-dir build --output-on-failure
 | `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 554 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println` / `Debug.Pause`（含禁用开关）、语法 / 运行时 / 步数 / 超时 |
 | `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println` / `Debug.Pause`、语法 / 运行时 / 超时错误 |
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
-| **合计** |  | **2505** | 6 个套件全部通过（`PASS VisualSort tests: 2505 / 2505 checks passed in 6 suites`） |
+| `ui.button_widget` | `tests/ui/test_button_widget.cpp` | 53 | `ButtonWidget` 按下 / 释放 / 点击回调协议、`Click()` 程序化激活、禁用与隐藏拦截、`OnHover` 进入 / 离开与弹出层抑制、`UiComponent::HitButton` 注册顺序与隐藏回退、`PlaybackPanel` 按钮回调与禁用联动 |
+| **合计** |  | **2558** | 7 个套件全部通过（`PASS VisualSort tests: 2558 / 2558 checks passed in 7 suites`） |

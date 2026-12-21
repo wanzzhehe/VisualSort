@@ -80,6 +80,21 @@ void App::NotifyGeneratorScriptEdited() {
     }
 }
 
+void App::PressButton(ui::ButtonWidget* button) {
+    if (pressedButton_ == button) return;
+    ClearPressedButton();
+    if (!button) return;
+    if (button->Press()) {
+        pressedButton_ = button;
+    }
+}
+
+void App::ClearPressedButton() {
+    if (!pressedButton_) return;
+    pressedButton_->Release(false);
+    pressedButton_ = nullptr;
+}
+
 void App::OnKillFocus() {
     fullRedrawPending_ = true;
     if (fieldEditor_.IsEditing()) CommitFieldEdit();
@@ -89,7 +104,7 @@ void App::OnKillFocus() {
         blinkTimerOn_ = false;
     }
     caretBlinkVisible_ = true;
-    pressedButton_ = ButtonId::None;
+    ClearPressedButton();
     if (volume_.Dragging()) {
         volume_.SetDragging(false);
         ReleaseCapture();
@@ -253,15 +268,8 @@ void App::OnLButtonDown(float x, float y) {
     mouseInside_ = true;
 
     if (debugPopupVisible_ && layout_.debugPopup.Contains(x, y)) {
-        ButtonId id = ButtonId::None;
-        if (layout_.debugClose.Contains(x, y)) id = ButtonId::DebugClose;
-        else if (layout_.debugClear.Contains(x, y)) id = ButtonId::DebugClear;
-        if (id != ButtonId::None) {
-            pressedButton_ = id;
-            SetCapture(hwnd_);
-        } else {
-            pressedButton_ = ButtonId::None;
-        }
+        PressButton(debugPopup_.HitButton(x, y));
+        if (pressedButton_) SetCapture(hwnd_);
         Redraw();
         return;
     }
@@ -349,16 +357,15 @@ void App::OnLButtonDown(float x, float y) {
     }
 
     // Buttons and dropdown triggers (activated on release for proper pressed feedback).
-    const ButtonId id = HitButton(x, y);
-    if (id != ButtonId::None) {
-        pressedButton_ = id;
-        SetCapture(hwnd_);
+    if (ui::ButtonWidget* button = HitButton(x, y)) {
+        PressButton(button);
+        if (pressedButton_) SetCapture(hwnd_);
         Redraw();
         return;
     }
 
     // Blank area.
-    pressedButton_ = ButtonId::None;
+    ClearPressedButton();
     Redraw();
 }
 
@@ -388,15 +395,14 @@ void App::OnLButtonUp(float x, float y) {
         ReleaseCapture();
         return;
     }
-    if (pressedButton_ != ButtonId::None) {
-        const ButtonId pressed = pressedButton_;
-        pressedButton_ = ButtonId::None;
+    if (pressedButton_) {
+        ui::ButtonWidget* pressed = pressedButton_;
+        pressedButton_ = nullptr;
+        // Release fires the widget's OnRelease / OnClick callbacks; the click
+        // only counts when the pointer is still over the pressed button.
+        pressed->Release(HitButton(x, y) == pressed);
         ReleaseCapture();
-        if (HitButton(x, y) == pressed) {
-            ActivateButton(pressed);
-        } else {
-            Redraw();
-        }
+        Redraw();
     }
 }
 
@@ -503,16 +509,16 @@ void App::OnKeyDown(WPARAM key) {
     // Global shortcuts (inactive while typing in the script editor or a field).
     switch (key) {
         case VK_SPACE:
-            ActivateButton(ButtonId::Start);
+            playbackPanel_.StartButton().Click();
             break;
         case 'S':
-            if (!ctrl) ActivateButton(ButtonId::Step);
+            if (!ctrl) playbackPanel_.StepButton().Click();
             break;
         case 'F':
-            if (!ctrl) ActivateButton(ButtonId::Skip);
+            if (!ctrl) playbackPanel_.SkipButton().Click();
             break;
         case 'R':
-            if (!ctrl) ActivateButton(ButtonId::Reset);
+            if (!ctrl) playbackPanel_.ResetButton().Click();
             break;
         case VK_ESCAPE:
             UnfocusEditor();

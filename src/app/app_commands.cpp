@@ -5,28 +5,28 @@
 
 namespace vs {
 
-void App::RegisterButtonActions() {
-    auto bind = [this](ButtonId id, auto&& fn) {
-        buttonActions_.Register(id, std::forward<decltype(fn)>(fn));
-    };
+void App::BindWidgetCallbacks() {
+    // Every button owns its own callback; clicking the widget (or invoking its
+    // Click() for keyboard shortcuts) runs the handler directly.
+    auto bind = [](ui::ButtonWidget& button, auto&& fn) { button.SetOnClick(std::forward<decltype(fn)>(fn)); };
 
     // Playback controls.
-    bind(ButtonId::Start, [this] { HandleStartPause(); });
-    bind(ButtonId::Step, [this] { HandleStep(); });
-    bind(ButtonId::Skip, [this] { HandleSkipToEnd(); });
-    bind(ButtonId::Reset, [this] { HandleReset(); });
+    bind(playbackPanel_.StartButton(), [this] { HandleStartPause(); });
+    bind(playbackPanel_.StepButton(), [this] { HandleStep(); });
+    bind(playbackPanel_.SkipButton(), [this] { HandleSkipToEnd(); });
+    bind(playbackPanel_.ResetButton(), [this] { HandleReset(); });
 
     // Data / appearance controls.
-    bind(ButtonId::Regen, [this] {
+    bind(dataPanel_.RegenButton(), [this] {
         fileIoError_.clear();
         RegenerateCurrent();
     });
-    bind(ButtonId::Sound, [this] {
+    bind(headerPanel_.SoundToggle(), [this] {
         audio_.Toggle();
         if (audio_.Available()) volume_.SetPopupOpen(true);
         Redraw();
     });
-    bind(ButtonId::FullRange, [this] {
+    bind(dataPanel_.FullRangeButton(), [this] {
         rangeL_ = 0;
         rangeR_ = cfg_.size - 1;
         SyncFieldTexts();
@@ -34,71 +34,61 @@ void App::RegisterButtonActions() {
         RewindPlayback(false);
         Redraw();
     });
-    bind(ButtonId::BarStyleRounded, [this] {
+    bind(chartPanel_.RoundedCornerButton(), [this] {
         barCornerStyle_ = BarCornerStyle::Rounded;
         Redraw();
     });
-    bind(ButtonId::BarStyleSquare, [this] {
+    bind(chartPanel_.SquareCornerButton(), [this] {
         barCornerStyle_ = BarCornerStyle::Square;
         Redraw();
     });
 
     // Sidebar tabs.
-    bind(ButtonId::TabBuiltin, [this] { SetSideTab(SideTab::Builtin); });
-    bind(ButtonId::TabJsSort, [this] { SetSideTab(SideTab::JsSort); });
-    bind(ButtonId::TabJsGenerator, [this] { SetSideTab(SideTab::JsGenerator); });
+    bind(scriptPanel_.BuiltinTab(), [this] { SetSideTab(SideTab::Builtin); });
+    bind(scriptPanel_.JsSortTab(), [this] { SetSideTab(SideTab::JsSort); });
+    bind(scriptPanel_.JsGeneratorTab(), [this] { SetSideTab(SideTab::JsGenerator); });
 
     // Dropdown triggers.
-    bind(ButtonId::DropdownDist, [this] { OpenDropdown(DropdownId::Distribution); });
-    bind(ButtonId::DropdownAlgo, [this] { OpenDropdown(DropdownId::Algorithm); });
-    bind(ButtonId::DropdownSortPreset, [this] { OpenDropdown(DropdownId::SortPreset); });
-    bind(ButtonId::DropdownGenPreset, [this] { OpenDropdown(DropdownId::GeneratorPreset); });
+    bind(dataPanel_.DistributionDropdown(), [this] { OpenDropdown(DropdownId::Distribution); });
+    bind(scriptPanel_.AlgorithmDropdown(), [this] { OpenDropdown(DropdownId::Algorithm); });
+    bind(scriptPanel_.SortPresetDropdown(), [this] { OpenDropdown(DropdownId::SortPreset); });
+    bind(scriptPanel_.GeneratorPresetDropdown(), [this] { OpenDropdown(DropdownId::GeneratorPreset); });
 
     // External script file controls.
-    bind(ButtonId::ImportScript, [this] { HandleImportDialog(); });
-    bind(ButtonId::ExportScript, [this] { HandleExportDialog(); });
-    bind(ButtonId::ExternalEdit, [this] { HandleExternalEdit(); });
-    bind(ButtonId::DebugOpen, [this] {
+    bind(scriptPanel_.ImportButton(), [this] { HandleImportDialog(); });
+    bind(scriptPanel_.ExportButton(), [this] { HandleExportDialog(); });
+    bind(scriptPanel_.ExternalEditButton(), [this] { HandleExternalEdit(); });
+    bind(scriptPanel_.DebugOutputButton(), [this] {
         debugPopupVisible_ = true;
         debugFollowTail_ = true;
         debugScrollLines_ = 0;
         fullRedrawPending_ = true;
         Redraw();
     });
-    bind(ButtonId::DebugClose, [this] {
+    bind(debugPopup_.CloseButton(), [this] {
         debugPopupVisible_ = false;
         fullRedrawPending_ = true;
         Redraw();
     });
-    bind(ButtonId::DebugClear, [this] {
+    bind(debugPopup_.ClearButton(), [this] {
         debugText_.clear();
         debugScrollLines_ = 0;
         debugFollowTail_ = true;
         fullRedrawPending_ = true;
         Redraw();
     });
-    bind(ButtonId::DebugPauseToggle, [this] {
+    bind(scriptPanel_.DebugPauseToggle(), [this] {
         debugPauseEnabled_ = !debugPauseEnabled_;
         algorithmChangePending_ = true;
         fullRedrawPending_ = true;
         Redraw();
     });
-    bind(ButtonId::ApplyGenerator, [this] {
+    bind(scriptPanel_.ApplyGeneratorButton(), [this] {
         fileIoError_.clear();
         cfg_.distribution = Distribution::CustomJavaScript;
         if (activeTab_ != SideTab::JsGenerator) ActivateSideTab(SideTab::JsGenerator);
         RegenerateCurrent();
     });
-
-    // Numeric input fields.
-    bind(ButtonId::FieldMin, [this] { BeginFieldEdit(FieldMin); });
-    bind(ButtonId::FieldMax, [this] { BeginFieldEdit(FieldMax); });
-    bind(ButtonId::FieldL, [this] { BeginFieldEdit(FieldL); });
-    bind(ButtonId::FieldR, [this] { BeginFieldEdit(FieldR); });
-    bind(ButtonId::FieldSize, [this] { BeginFieldEdit(FieldSize); });
-    bind(ButtonId::FieldSpeed, [this] { BeginFieldEdit(FieldSpeed); });
-    bind(ButtonId::FieldMaxSteps, [this] { BeginFieldEdit(FieldMaxSteps); });
-    bind(ButtonId::FieldTimeout, [this] { BeginFieldEdit(FieldTimeout); });
 }
 
 void App::RegisterDropdownActions() {
@@ -109,12 +99,8 @@ void App::RegisterDropdownActions() {
 }
 
 void App::RegisterActions() {
-    RegisterButtonActions();
+    BindWidgetCallbacks();
     RegisterDropdownActions();
-}
-
-void App::ActivateButton(ButtonId id) {
-    buttonActions_.Invoke(id);
 }
 
 void App::OpenDropdown(DropdownId id) {

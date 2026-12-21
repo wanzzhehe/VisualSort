@@ -86,7 +86,6 @@ private:
     using SideTab = ui::SideTab;
     using SliderDrag = ui::SliderDrag;
     using DropdownId = ui::DropdownId;
-    using ButtonId = ui::ButtonId;
     using CodeEditor = ui::CodeEditor;
     enum FieldIndex {
         FieldMin = ui::FieldMin,
@@ -123,15 +122,16 @@ private:
     Gdiplus::RectF DropdownTriggerRect(DropdownId id) const;
     Gdiplus::RectF PopupRect(DropdownId id) const;
     int PopupItemAt(float x, float y) const;
-    ButtonId HitButton(float x, float y) const;
+    ui::ButtonWidget* HitButton(float x, float y) const;
+    void PressButton(ui::ButtonWidget* button);
+    void ClearPressedButton();
     static bool InRect(const Gdiplus::RectF& r, float x, float y) { return r.Contains(x, y); }
     float ChartMaxValue() const;
 
     // ---- Actions ----------------------------------------------------------
     void RegisterActions();
-    void RegisterButtonActions();
+    void BindWidgetCallbacks();
     void RegisterDropdownActions();
-    void ActivateButton(ButtonId id);
     void HandleStartPause();
     void HandleStep();
     void HandleSkipToEnd();
@@ -290,7 +290,7 @@ private:
     bool mouseInside_ = false;
     int chartHover_ = -1;
     SliderDrag sliderDrag_ = SliderDrag::None;
-    ButtonId pressedButton_ = ButtonId::None;
+    ui::ButtonWidget* pressedButton_ = nullptr;
     DropdownId openDropdown_ = DropdownId::None;
     int popupHover_ = -1;
     bool liveResizing_ = false;
@@ -311,7 +311,6 @@ private:
     AppLayout layout_;
     FieldEditor fieldEditor_;
     VolumeControl volume_;
-    ActionRegistry<ButtonId> buttonActions_;
     ActionRegistry<DropdownId, int> dropdownActions_;
 
     // UI component tree (all rendering is delegated to these components).
