@@ -12,6 +12,7 @@
 - 播放逻辑简化：`PrepareSteps` 失败分支改用 `RewindPlayback(false)` 统一重置运行状态后再设置错误；`HandleStartPause` 合并重复的“步骤为空 / 已到末尾”立即完成分支；`PumpAnimation` 抽出 `frameDue` 判断替换四处重复的帧间隔检查；`DescribeStepText` 与 `TriggerStepAudio` 共用 `DataValueAt`。
 - 输入与面板清理：`OnKillFocus` 复用 `StopBlinkTimer()`，编辑器点击路径去掉 `FocusEditor()` 之后重复的 `StartBlinkTimer()`，两个编辑器的失焦 / 拖拽清理改为统一循环；`ScriptPanel` 的 JS 排序与 JS 生成器标签页共用底部“错误框 / 文件错误 / API 卡片”绘制；`DebugPopup` 的行高、内容顶部、底部内边距与文本内缩提升为类常量，供 `App::DebugVisibleLineCount` 复用，避免两处常量漂移。
 - 删除未引用代码：`gdi_utils` 的 `FormatInt` / `FillEllipse` / `DrawVerticalGradient`，`DrawIcon` 未使用的 `primary` 参数，`ButtonWidget::GetIcon / Enabled / Visible`，`CodeEditor::CharWidth / LineHeight / ErrorLine / LineCount` 与 `lineHeight_`、`Pos::operator!=`，`DropdownWidget::PopupContains`（`ItemAt` 改为未展开时返回 -1），`App::InRect`，`theme.h` 中 5 个未使用配色与 `tag` 字体，以及若干未使用 include。
+- `CodeEditor::TokenColor` 改为私有静态成员函数并直接接收 `TokenKind` 枚举（`switch` 覆盖全部枚举值），移除原先 `int` 参数、`static_cast<int>` 转换与“与私有枚举对应”的硬编码注释。
 - 验证：构建无警告，测试 2668 / 2668 全部通过；UI 自动化回归截图确认初始界面、下拉弹层、脚本错误状态（`PrepareSteps` 重置路径、底部错误卡片）、图表与卡片缓存渲染无视觉回退。
 
 ### 修复编辑器滚轮滚动被每帧 SetBounds 重置的问题

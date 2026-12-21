@@ -107,6 +107,7 @@ private:
     std::vector<Token> TokenizeLine(const std::wstring& line, bool& inBlockComment) const;
     std::vector<unsigned char> ComputeBlockCommentStates(int upToLine) const;
     void RenderInternal(Gdiplus::Graphics& g, const Fonts& fonts, bool caretVisible) const;
+    static Gdiplus::Color TokenColor(TokenKind kind);
     void NotifyTextChanged();
 
     std::vector<std::wstring> lines_;

@@ -58,20 +58,20 @@ bool IsBuiltin(const std::wstring& word) {
     return false;
 }
 
-Gdiplus::Color TokenColor(int kind) {
-    // Matches CodeEditor::TokenKind (private nested enum).
-    switch (kind) {
-        case 1:  return Rgb(0xC792EA);  // keyword
-        case 2:  return Rgb(0x5FD8F7);  // builtin
-        case 3:  return Rgb(0x82AAFF);  // function name
-        case 4:  return Rgb(0xF5C26B);  // number
-        case 5:  return Rgb(0x9BE28B);  // string
-        case 6:  return Rgb(0x60749A);  // comment
-        default: return Rgb(0xDCE6F7);  // plain
-    }
-}
-
 }  // namespace
+
+Gdiplus::Color CodeEditor::TokenColor(TokenKind kind) {
+    switch (kind) {
+        case TokenKind::Plain:    return Rgb(0xDCE6F7);
+        case TokenKind::Keyword:  return Rgb(0xC792EA);
+        case TokenKind::Builtin:  return Rgb(0x5FD8F7);
+        case TokenKind::Function: return Rgb(0x82AAFF);
+        case TokenKind::Number:   return Rgb(0xF5C26B);
+        case TokenKind::String:   return Rgb(0x9BE28B);
+        case TokenKind::Comment:  return Rgb(0x60749A);
+    }
+    return Rgb(0xDCE6F7);
+}
 
 CodeEditor::CodeEditor() : lines_{L""} {}
 
@@ -987,7 +987,7 @@ void CodeEditor::RenderInternal(Gdiplus::Graphics& g, const Fonts& fonts, bool c
                 const std::wstring piece = line.substr(start, std::min(end, line.size()) - start);
                 const Gdiplus::Font& font =
                     (tokens[ti].kind == TokenKind::Comment) ? fonts.codeItalic : fonts.code;
-                DrawTextExact(g, piece, font, x, y + 1.5f, TokenColor(static_cast<int>(tokens[ti].kind)));
+                DrawTextExact(g, piece, font, x, y + 1.5f, TokenColor(tokens[ti].kind));
             }
             x += runWidth;
             ti = tj;
