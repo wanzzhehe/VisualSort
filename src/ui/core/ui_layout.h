@@ -5,8 +5,9 @@
 
 namespace vs::ui {
 
-// Geometry snapshot passed to every UI component for one frame.
-// The controller (App) owns hit testing and fills this structure in Render().
+// Geometry snapshot of every widget for one layout pass. Owned by AppLayout
+// (which fills it in Compute()) and passed to all UI components through
+// UiRenderContext.
 struct UiLayout {
     Gdiplus::RectF stats[4];
     Gdiplus::RectF chart;

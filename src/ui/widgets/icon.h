@@ -18,8 +18,7 @@ enum class Icon : int {
 };
 
 // Shared vector icon painter used by buttons and panels.
-void DrawIcon(Gdiplus::Graphics& g, Icon icon, float cx, float cy, const Gdiplus::Color& color,
-              bool primary = false);
+void DrawIcon(Gdiplus::Graphics& g, Icon icon, float cx, float cy, const Gdiplus::Color& color);
 
 // Statistic card icons: 0 = comparisons, 1 = accesses, 2 = assignments, 3 = swaps.
 void DrawStatIcon(Gdiplus::Graphics& g, int index, float cx, float cy, const Gdiplus::Color& color);

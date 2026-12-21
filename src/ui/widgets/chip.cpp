@@ -84,7 +84,7 @@ void SoundToggleWidget::Render(const UiRenderContext& ctx) const {
     const float contentW = 16.0f + 7.0f + labelW;
     const float contentLeft = rect.X + (rect.Width - contentW) * 0.5f;
     const float cy = rect.Y + rect.Height * 0.5f;
-    DrawIcon(g, icon, contentLeft + 8.0f, cy, fg, false);
+    DrawIcon(g, icon, contentLeft + 8.0f, cy, fg);
     DrawTextCentered(g, soundLabel, ctx.fonts.smallBold, contentLeft + 23.0f + labelW * 0.5f, cy, fg);
 }
 

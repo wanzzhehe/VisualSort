@@ -87,6 +87,11 @@ bool ReadTextFileUtf8(const std::wstring& path, std::size_t maxBytes, std::strin
     }
     outUtf8.resize(offset);
     CloseHandle(file);
+    // Strip a UTF-8 byte-order mark so callers never see it as content.
+    if (outUtf8.size() >= 3 && static_cast<unsigned char>(outUtf8[0]) == 0xEF &&
+        static_cast<unsigned char>(outUtf8[1]) == 0xBB && static_cast<unsigned char>(outUtf8[2]) == 0xBF) {
+        outUtf8.erase(0, 3);
+    }
     return true;
 }
 

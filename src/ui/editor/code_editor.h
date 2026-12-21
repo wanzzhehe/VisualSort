@@ -30,8 +30,6 @@ public:
     void SetBounds(const Gdiplus::RectF& bounds) override;
 
     void SetCharWidth(float charWidth);
-    float CharWidth() const { return charWidth_; }
-    float LineHeight() const { return lineHeight_; }
 
     void SetFocused(bool focused);
     bool Focused() const { return focused_; }
@@ -39,7 +37,6 @@ public:
 
     void SetErrorLine(int oneBasedLine);
     void ClearErrorLine();
-    int ErrorLine() const { return errorLine_; }
 
     void MouseDown(float x, float y, bool shift);
     void MouseMove(float x, float y);
@@ -50,7 +47,6 @@ public:
 
     void Render(const UiRenderContext& ctx) const override;
 
-    int LineCount() const { return static_cast<int>(lines_.size()); }
     int FirstVisibleLine() const { return firstLine_; }
 
 private:
@@ -58,7 +54,6 @@ private:
         int line = 0;
         int col = 0;
         bool operator==(const Pos& other) const { return line == other.line && col == other.col; }
-        bool operator!=(const Pos& other) const { return !(*this == other); }
     };
     struct Snapshot {
         std::vector<std::wstring> lines;
@@ -121,7 +116,6 @@ private:
     std::vector<Snapshot> redoStack_;
 
     float charWidth_ = 7.2f;
-    float lineHeight_ = kLineHeight;
     int firstLine_ = 0;
     float scrollX_ = 0.0f;
     int errorLine_ = -1;  // 1-based, -1 = none

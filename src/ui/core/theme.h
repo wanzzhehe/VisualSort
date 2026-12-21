@@ -21,11 +21,8 @@ constexpr unsigned HeaderLine = 0x1C2942;
 constexpr unsigned CardTop = 0x131D32;
 constexpr unsigned CardBottom = 0x10192B;
 constexpr unsigned CardBorder = 0x22314D;
-constexpr unsigned CardBorderHover = 0x2D3F61;
 
 constexpr unsigned Panel = 0x0B1424;
-constexpr unsigned PanelLight = 0x101B30;
-constexpr unsigned PanelBorder = 0x1E2D49;
 constexpr unsigned Field = 0x0C1527;
 constexpr unsigned FieldBorder = 0x2A3A58;
 
@@ -39,7 +36,6 @@ constexpr unsigned AccentBright = 0x94ADFF;
 constexpr unsigned AccentDeep = 0x4466F5;
 constexpr unsigned Cyan = 0x4DD9FF;
 constexpr unsigned Amber = 0xFFC857;
-constexpr unsigned Orange = 0xFB923C;
 constexpr unsigned Violet = 0xC084FC;
 constexpr unsigned Green = 0x4ADE80;
 constexpr unsigned Teal = 0x2DD4BF;
@@ -54,7 +50,6 @@ constexpr unsigned BtnSecondaryBorderHover = 0x415A8A;
 constexpr unsigned PopupBg = 0x111C31;
 constexpr unsigned PopupBorder = 0x30456B;
 constexpr unsigned PopupHover = 0x1C2C4B;
-constexpr unsigned PopupSelected = 0x223763;
 
 constexpr unsigned BarBlueTop = 0x6390FF;
 constexpr unsigned BarBlueBottom = 0x3458E8;
@@ -103,7 +98,6 @@ struct Fonts {
     Gdiplus::Font errorText{L"Microsoft YaHei UI", 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel};
     Gdiplus::Font tooltip{L"Microsoft YaHei UI", 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel};
     Gdiplus::Font shortcut{L"Microsoft YaHei UI", 10.5f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel};
-    Gdiplus::Font tag{L"Microsoft YaHei UI", 10.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel};
 };
 
 }  // namespace vs

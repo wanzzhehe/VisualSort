@@ -17,6 +17,7 @@
 #include "sorting/algo_info.h"
 #include "sorting/sort_engine.h"
 #include "sorting/sort_types.h"
+#include "ui/core/chart_metrics.h"
 #include "ui/core/gdi_utils.h"
 #include "ui/core/theme.h"
 #include "ui/core/ui_context.h"
@@ -96,20 +97,9 @@ private:
         FieldCount = ui::FieldCount
     };
 
-    struct ChartGeom {
-        float plotLeft = 0.0f;
-        float plotRight = 0.0f;
-        float slotWidth = 10.0f;
-        float laneTop = 0.0f;
-        float barTopLimit = 0.0f;
-        float barsBottom = 0.0f;
-        float maxBarHeight = 100.0f;
-        bool showValues = false;
-    };
-
     // ---- Layout / hit testing --------------------------------------------
     void UpdateLayout();
-    ChartGeom GetChartGeom() const;
+    ui::ChartGeometry GetChartGeom() const;
     void SyncFieldTexts();
     void ClampRangesToSize();
     std::wstring SortScriptLabel() const;
@@ -117,7 +107,6 @@ private:
     ui::ButtonWidget* HitButton(float x, float y) const;
     void PressButton(ui::ButtonWidget* button);
     void ClearPressedButton();
-    static bool InRect(const Gdiplus::RectF& r, float x, float y) { return r.Contains(x, y); }
     float ChartMaxValue() const;
 
     // ---- Actions ----------------------------------------------------------
@@ -160,6 +149,8 @@ private:
     void HandleExternalEdit();
     void PollExternalEdits();
     void ApplyExternalScriptText(bool generator, const std::wstring& text);
+    void LoadSortScript(const std::wstring& text);
+    void LoadGeneratorScript(const std::wstring& text);
     void CancelExternalEdit(bool generator);
     void ClearImportedScriptWatch(bool generator);
     void PollImportedScripts();

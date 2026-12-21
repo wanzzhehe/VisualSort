@@ -45,12 +45,8 @@ RectF DropdownWidget::PopupRect() const {
     return RectF(bounds_.X, y, bounds_.Width, height);
 }
 
-bool DropdownWidget::PopupContains(float x, float y) const {
-    if (!open_) return false;
-    return PopupRect().Contains(x, y);
-}
-
 int DropdownWidget::ItemAt(float x, float y) const {
+    if (!open_) return -1;
     const RectF box = PopupRect();
     if (x < box.X || x > box.GetRight() || y < box.Y + kPopupPad || y >= box.GetBottom() - kPopupPad) {
         return -1;

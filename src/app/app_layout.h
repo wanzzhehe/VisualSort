@@ -1,63 +1,20 @@
 #pragma once
 
 #include "ui/core/gdi_utils.h"
+#include "ui/core/ui_layout.h"
 #include "ui/core/ui_types.h"
 
 namespace vs {
 
-class VolumeControl;
-
-// Composed layout controller: owns all widget rectangles and pure geometry
-// hit-testing so App only coordinates layout updates and delegates queries.
-class AppLayout {
+// Composed layout controller: fills the shared UiLayout geometry snapshot and
+// answers slider hit-test queries. It derives from UiLayout so the same object
+// can be handed to the UI as-is (no per-frame field copy).
+class AppLayout : public ui::UiLayout {
 public:
-    void Compute(float logicalW, float logicalH, ui::SideTab activeTab, VolumeControl& volume);
+    void Compute(float logicalW, float logicalH, ui::SideTab activeTab);
 
     bool HitSizeSlider(float x, float y) const;
     bool HitSpeedSlider(float x, float y) const;
-
-    Gdiplus::RectF stats[4];
-    Gdiplus::RectF chart;
-    Gdiplus::RectF playback;
-    Gdiplus::RectF sidebarA;
-    Gdiplus::RectF sidebarB;
-
-    Gdiplus::RectF btnStart;
-    Gdiplus::RectF btnStep;
-    Gdiplus::RectF btnSkip;
-    Gdiplus::RectF btnReset;
-    Gdiplus::RectF btnRegen;
-    Gdiplus::RectF barStyleRounded;
-    Gdiplus::RectF barStyleSquare;
-    Gdiplus::RectF quickJsBadge;
-    Gdiplus::RectF btnFullRange;
-
-    Gdiplus::RectF sliderSizeTrack;
-    Gdiplus::RectF sliderSpeedTrack;
-
-    Gdiplus::RectF ddDist;
-    Gdiplus::RectF ddAlgo;
-    Gdiplus::RectF ddSortPreset;
-    Gdiplus::RectF ddGenPreset;
-    Gdiplus::RectF btnImport;
-    Gdiplus::RectF btnExport;
-    Gdiplus::RectF btnExternalEdit;
-    Gdiplus::RectF btnDebugPopup;
-    Gdiplus::RectF btnDebugPauseToggle;
-    Gdiplus::RectF btnGenApply;
-
-    Gdiplus::RectF info;
-    Gdiplus::RectF editor;
-    Gdiplus::RectF api;
-
-    Gdiplus::RectF debugPopup;
-    Gdiplus::RectF debugClear;
-    Gdiplus::RectF debugClose;
-
-    Gdiplus::RectF tabBuiltin;
-    Gdiplus::RectF tabJsSort;
-    Gdiplus::RectF tabJsGenerator;
-    Gdiplus::RectF fields[ui::FieldCount];
 };
 
 }  // namespace vs

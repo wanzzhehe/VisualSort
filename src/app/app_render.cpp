@@ -43,49 +43,6 @@ void App::Render(Graphics& g) {
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
 
-    // ---- Layout snapshot ---------------------------------------------------
-    ui::UiLayout layout;
-    for (int i = 0; i < 4; ++i) layout.stats[i] = layout_.stats[i];
-    layout.chart = layout_.chart;
-    layout.playback = layout_.playback;
-    layout.sidebarA = layout_.sidebarA;
-    layout.sidebarB = layout_.sidebarB;
-    layout.btnStart = layout_.btnStart;
-    layout.btnStep = layout_.btnStep;
-    layout.btnSkip = layout_.btnSkip;
-    layout.btnReset = layout_.btnReset;
-    layout.btnRegen = layout_.btnRegen;
-    layout.barStyleRounded = layout_.barStyleRounded;
-    layout.barStyleSquare = layout_.barStyleSquare;
-    const VolumeControl::Geometry& volumeGeometry = volume_.GetGeometry();
-    layout.btnSound = volumeGeometry.button;
-    layout.volumePopup = volumeGeometry.popup;
-    layout.volumeTrack = volumeGeometry.track;
-    layout.quickJsBadge = layout_.quickJsBadge;
-    layout.btnFullRange = layout_.btnFullRange;
-    layout.sliderSizeTrack = layout_.sliderSizeTrack;
-    layout.sliderSpeedTrack = layout_.sliderSpeedTrack;
-    layout.ddDist = layout_.ddDist;
-    layout.ddAlgo = layout_.ddAlgo;
-    layout.ddSortPreset = layout_.ddSortPreset;
-    layout.ddGenPreset = layout_.ddGenPreset;
-    layout.btnImport = layout_.btnImport;
-    layout.btnExport = layout_.btnExport;
-    layout.btnExternalEdit = layout_.btnExternalEdit;
-    layout.btnDebugPopup = layout_.btnDebugPopup;
-    layout.btnDebugPauseToggle = layout_.btnDebugPauseToggle;
-    layout.btnGenApply = layout_.btnGenApply;
-    layout.info = layout_.info;
-    layout.editor = layout_.editor;
-    layout.api = layout_.api;
-    layout.debugPopup = layout_.debugPopup;
-    layout.debugClear = layout_.debugClear;
-    layout.debugClose = layout_.debugClose;
-    layout.tabBuiltin = layout_.tabBuiltin;
-    layout.tabJsSort = layout_.tabJsSort;
-    layout.tabJsGenerator = layout_.tabJsGenerator;
-    for (int i = 0; i < FieldCount; ++i) layout.fields[i] = layout_.fields[i];
-
     // ---- View model --------------------------------------------------------
     ui::UiModel model;
     model.header.audioAvailable = audio_.Available();
@@ -265,7 +222,7 @@ void App::Render(Graphics& g) {
         logicalH_,
         dpiScale_,
         liveResizing_,
-        &layout,
+        &layout_,
         &model,
     };
 
@@ -292,16 +249,16 @@ void App::Render(Graphics& g) {
         volume_.ClearOverlayOnlyRedraw();
         if (panelsNeeded) {
             statsPanel_.Render(ctx);
-            chartPanel_.SetBounds(layout.chart);
+            chartPanel_.SetBounds(layout_.chart);
             chartPanel_.Update(ctx);
             chartPanel_.Render(ctx);
-            playbackPanel_.SetBounds(layout.playback);
+            playbackPanel_.SetBounds(layout_.playback);
             playbackPanel_.Update(ctx);
             playbackPanel_.Render(ctx);
         }
         volume_.UpdateOverlay(g, ctx);
         if (debugPopupVisible_) {
-            debugPopup_.SetBounds(layout.debugPopup);
+            debugPopup_.SetBounds(layout_.debugPopup);
             debugPopup_.Update(ctx);
             debugPopup_.Render(ctx);
         }
@@ -315,19 +272,19 @@ void App::Render(Graphics& g) {
     headerPanel_.Render(ctx);
     statsPanel_.Render(ctx);
 
-    chartPanel_.SetBounds(layout.chart);
+    chartPanel_.SetBounds(layout_.chart);
     chartPanel_.Update(ctx);
     chartPanel_.Render(ctx);
 
-    playbackPanel_.SetBounds(layout.playback);
+    playbackPanel_.SetBounds(layout_.playback);
     playbackPanel_.Update(ctx);
     playbackPanel_.Render(ctx);
 
-    dataPanel_.SetBounds(layout.sidebarA);
+    dataPanel_.SetBounds(layout_.sidebarA);
     dataPanel_.Update(ctx);
     dataPanel_.Render(ctx);
 
-    scriptPanel_.SetBounds(layout.sidebarB);
+    scriptPanel_.SetBounds(layout_.sidebarB);
     scriptPanel_.Update(ctx);
     scriptPanel_.Render(ctx);
 
@@ -340,7 +297,7 @@ void App::Render(Graphics& g) {
     // pass above every panel so they are never clipped by a panel boundary.
     if (openDropdown_) openDropdown_->RenderPopup(ctx);
     if (debugPopupVisible_) {
-        debugPopup_.SetBounds(layout.debugPopup);
+        debugPopup_.SetBounds(layout_.debugPopup);
         debugPopup_.Update(ctx);
         debugPopup_.Render(ctx);
     }

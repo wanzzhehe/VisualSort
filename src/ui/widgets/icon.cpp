@@ -10,7 +10,7 @@ namespace {
 constexpr float kPi = 3.14159265358979323846f;
 }
 
-void DrawIcon(Graphics& g, Icon icon, float cx, float cy, const Color& color, bool /*primary*/) {
+void DrawIcon(Graphics& g, Icon icon, float cx, float cy, const Color& color) {
     SolidBrush brush(color);
     switch (icon) {
         case Icon::Play: {

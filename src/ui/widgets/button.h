@@ -55,9 +55,6 @@ public:
     void SetVisible(bool visible) { visible_ = visible; }
 
     const std::wstring& Label() const { return label_; }
-    Icon GetIcon() const { return icon_; }
-    bool Enabled() const { return enabled_; }
-    bool Visible() const { return visible_; }
     bool IsPressedState() const { return pressed_; }
     bool IsHovered() const { return hovered_; }
 

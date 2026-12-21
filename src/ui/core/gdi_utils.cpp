@@ -1,6 +1,7 @@
 #include "ui/core/gdi_utils.h"
 
 #include <cmath>
+#include <cstring>
 #include <cwctype>
 
 namespace vs {
@@ -17,10 +18,6 @@ std::wstring FormatCount(long long value) {
         grouped.push_back(digits[static_cast<std::size_t>(i)]);
     }
     return negative ? L"-" + grouped : grouped;
-}
-
-std::wstring FormatInt(int value) {
-    return std::to_wstring(value);
 }
 
 Gdiplus::Color Mix(const Gdiplus::Color& a, const Gdiplus::Color& b, float t) {
@@ -92,22 +89,58 @@ void FillCircle(Gdiplus::Graphics& g, float cx, float cy, float radius, const Gd
     g.FillEllipse(&brush, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
 }
 
-void FillEllipse(Gdiplus::Graphics& g, const Gdiplus::RectF& rect, const Gdiplus::Color& color) {
-    Gdiplus::SolidBrush brush(color);
-    g.FillEllipse(&brush, rect);
-}
-
 void DrawLine(Gdiplus::Graphics& g, float x1, float y1, float x2, float y2,
               const Gdiplus::Color& color, float width) {
     Gdiplus::Pen pen(color, width);
     g.DrawLine(&pen, x1, y1, x2, y2);
 }
 
-void DrawVerticalGradient(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,
-                          const Gdiplus::Color& top, const Gdiplus::Color& bottom) {
-    Gdiplus::LinearGradientBrush brush(Gdiplus::PointF(rect.X, rect.Y),
-                                       Gdiplus::PointF(rect.X, rect.Y + rect.Height), top, bottom);
-    g.FillRectangle(&brush, rect);
+bool CreatePremultipliedDib(Gdiplus::Bitmap& source, int width, int height, HDC& outDc,
+                            HBITMAP& outBitmap, HGDIOBJ& outOldBitmap) {
+    outDc = nullptr;
+    outBitmap = nullptr;
+    outOldBitmap = nullptr;
+    if (width <= 0 || height <= 0) return false;
+
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+
+    HDC screen = GetDC(nullptr);
+    HDC dc = CreateCompatibleDC(screen);
+    void* bits = nullptr;
+    HBITMAP bitmap = dc ? CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    ReleaseDC(nullptr, screen);
+    if (!dc || !bitmap) {
+        if (bitmap) DeleteObject(bitmap);
+        if (dc) DeleteDC(dc);
+        return false;
+    }
+    HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
+    if (bits) {
+        Gdiplus::BitmapData data{};
+        Gdiplus::Rect lockRect(0, 0, width, height);
+        if (source.LockBits(&lockRect, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) == Gdiplus::Ok) {
+            const int dstStride = width * 4;
+            for (int y = 0; y < height; ++y) {
+                std::memcpy(static_cast<unsigned char*>(bits) + static_cast<std::size_t>(y) * dstStride,
+                            static_cast<const unsigned char*>(data.Scan0) +
+                                static_cast<std::size_t>(y) * static_cast<std::size_t>(data.Stride),
+                            static_cast<std::size_t>(dstStride));
+            }
+            source.UnlockBits(&data);
+        } else {
+            std::memset(bits, 0, static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+        }
+    }
+    outDc = dc;
+    outBitmap = bitmap;
+    outOldBitmap = oldBitmap;
+    return true;
 }
 
 Gdiplus::SizeF MeasureText(Gdiplus::Graphics& g, const std::wstring& text, const Gdiplus::Font& font) {

@@ -163,6 +163,19 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         DrawFlatPanel(g, api, Rgb(0x0C1526), Rgb(0x1E2D49));
     };
 
+    // Bottom card shared by the two script tabs: script / generator error,
+    // file I/O error, or the API reference card.
+    auto drawBottomCard = [&](bool errorActive, const std::wstring& errorTitle, const std::wstring& errorText,
+                              auto&& drawApi) {
+        if (errorActive && !errorText.empty()) {
+            drawErrorBox(errorTitle, errorText);
+        } else if (!script.fileIoError.empty()) {
+            drawErrorBox(L"文件操作失败", script.fileIoError);
+        } else {
+            drawApi();
+        }
+    };
+
     auto drawSortApi = [&]() {
         drawApiCard();
         const float x = api.X + 12.0f;
@@ -322,14 +335,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         drawScriptLimits();
 
         sortEditor_.Render(ctx);
-
-        if (script.sortErrorActive && !script.sortError.empty()) {
-            drawErrorBox(L"脚本执行失败", script.sortError);
-        } else if (!script.fileIoError.empty()) {
-            drawErrorBox(L"文件操作失败", script.fileIoError);
-        } else {
-            drawSortApi();
-        }
+        drawBottomCard(script.sortErrorActive, L"脚本执行失败", script.sortError, drawSortApi);
         return;
     }
 
@@ -364,14 +370,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     drawScriptLimits();
 
     genEditor_.Render(ctx);
-
-    if (script.generatorErrorActive && !script.generatorError.empty()) {
-        drawErrorBox(L"生成器执行失败", script.generatorError);
-    } else if (!script.fileIoError.empty()) {
-        drawErrorBox(L"文件操作失败", script.fileIoError);
-    } else {
-        drawGeneratorApi();
-    }
+    drawBottomCard(script.generatorErrorActive, L"生成器执行失败", script.generatorError, drawGeneratorApi);
 }
 
 }  // namespace vs::ui

@@ -21,6 +21,20 @@ namespace vs {
 using namespace Gdiplus;
 using namespace detail;
 
+namespace {
+
+// A watched file can be mid-save; a failed read keeps the previous snapshot so
+// the next poll tick retries. Returns true when the UTF-8 content changed.
+bool ReadTextFileIfChanged(const std::wstring& path, std::string& lastUtf8, std::string& outUtf8) {
+    std::wstring error;
+    if (!ReadTextFileUtf8(path, 512 * 1024, outUtf8, error)) return false;
+    if (outUtf8 == lastUtf8) return false;
+    lastUtf8 = outUtf8;
+    return true;
+}
+
+}  // namespace
+
 void App::ActivateSideTab(SideTab tab) {
     if (activeTab_ == tab) return;
     UnfocusEditor();
@@ -293,41 +307,39 @@ void App::ClearImportedScriptWatch(bool generator) {
     UpdateExternalEditTimer();
 }
 
+void App::LoadSortScript(const std::wstring& text) {
+    SortEditor().SetText(text);
+    SortEditor().ClearErrorLine();
+    jsPreset_ = -1;
+    fileIoError_.clear();
+    MarkAlgorithmChanged();
+    Redraw();
+}
+
+void App::LoadGeneratorScript(const std::wstring& text) {
+    GeneratorEditor().SetText(text);
+    GeneratorEditor().ClearErrorLine();
+    genPreset_ = -1;
+    generatorError_.clear();
+    fileIoError_.clear();
+    if (cfg_.distribution == Distribution::CustomJavaScript) {
+        RegenerateCurrent();
+    } else {
+        Redraw();
+    }
+}
+
 void App::PollImportedScripts() {
     bool changed = false;
     for (int slot = 0; slot < 2; ++slot) {
         if (importedScriptPath_[slot].empty()) continue;
         std::string content;
-        std::wstring error;
-        // A transient read failure can happen while an editor saves the file;
-        // retry on the next poll tick.
-        if (!ReadTextFileUtf8(importedScriptPath_[slot], 512 * 1024, content, error)) continue;
-        if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF &&
-            static_cast<unsigned char>(content[1]) == 0xBB &&
-            static_cast<unsigned char>(content[2]) == 0xBF) {
-            content.erase(0, 3);
-        }
-        if (content == importedScriptLastUtf8_[slot]) continue;
-        importedScriptLastUtf8_[slot] = content;
-        const std::wstring text = Utf8ToWide(content);
+        if (!ReadTextFileIfChanged(importedScriptPath_[slot], importedScriptLastUtf8_[slot], content)) continue;
+        // The imported file is still the source: keep its display name / base dir.
         if (slot == 1) {
-            GeneratorEditor().SetText(text);
-            GeneratorEditor().ClearErrorLine();
-            genPreset_ = -1;
-            generatorError_.clear();
-            fileIoError_.clear();
-            if (cfg_.distribution == Distribution::CustomJavaScript) {
-                RegenerateCurrent();
-            } else {
-                Redraw();
-            }
+            LoadGeneratorScript(Utf8ToWide(content));
         } else {
-            SortEditor().SetText(text);
-            SortEditor().ClearErrorLine();
-            jsPreset_ = -1;
-            fileIoError_.clear();
-            MarkAlgorithmChanged();
-            Redraw();
+            LoadSortScript(Utf8ToWide(content));
         }
         changed = true;
     }
@@ -340,26 +352,12 @@ void App::PollImportedScripts() {
 void App::ApplyExternalScriptText(bool generator, const std::wstring& text) {
     if (generator) {
         if (GeneratorEditor().Text() == text) return;
-        GeneratorEditor().SetText(text);
-        GeneratorEditor().ClearErrorLine();
-        genPreset_ = -1;
         genScriptDisplayName_.clear();
-        generatorError_.clear();
-        fileIoError_.clear();
-        if (cfg_.distribution == Distribution::CustomJavaScript) {
-            RegenerateCurrent();
-        } else {
-            Redraw();
-        }
+        LoadGeneratorScript(text);
     } else {
         if (SortEditor().Text() == text) return;
-        SortEditor().SetText(text);
-        SortEditor().ClearErrorLine();
-        jsPreset_ = -1;
         sortScriptDisplayName_.clear();
-        fileIoError_.clear();
-        MarkAlgorithmChanged();
-        Redraw();
+        LoadSortScript(text);
     }
 }
 
@@ -371,18 +369,7 @@ void App::PollExternalEdits() {
         if (!externalEditActive_[slot]) continue;
         anyActive = true;
         std::string content;
-        std::wstring error;
-        const std::wstring& path = externalEditPath_[slot];
-        // A transient read failure can happen while the editor is mid-save;
-        // simply retry on the next poll tick.
-        if (!ReadTextFileUtf8(path, 512 * 1024, content, error)) continue;
-        if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF &&
-            static_cast<unsigned char>(content[1]) == 0xBB &&
-            static_cast<unsigned char>(content[2]) == 0xBF) {
-            content.erase(0, 3);
-        }
-        if (content == externalEditLastUtf8_[slot]) continue;
-        externalEditLastUtf8_[slot] = content;
+        if (!ReadTextFileIfChanged(externalEditPath_[slot], externalEditLastUtf8_[slot], content)) continue;
         ApplyExternalScriptText(slot == 1, Utf8ToWide(content));
         changed = true;
     }
@@ -497,38 +484,20 @@ void App::ImportScriptFile(const std::wstring& path) {
         Redraw();
         return;
     }
-    if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF &&
-        static_cast<unsigned char>(content[1]) == 0xBB && static_cast<unsigned char>(content[2]) == 0xBF) {
-        content.erase(0, 3);
-    }
-    const std::wstring text = Utf8ToWide(content);
     const std::wstring name = FileNameOf(fullPath);
     const int watchSlot = activeTab_ == SideTab::JsGenerator ? 1 : 0;
     importedScriptPath_[watchSlot] = fullPath;
     importedScriptLastUtf8_[watchSlot] = content;
     UpdateExternalEditTimer();
+    UnfocusEditor();
 
     if (activeTab_ == SideTab::JsGenerator) {
-        genPreset_ = -1;
         genScriptDisplayName_ = name;
         generatorBaseDir_ = DirectoryOf(fullPath);
-        UnfocusEditor();
-        GeneratorEditor().SetText(text);
-        GeneratorEditor().ClearErrorLine();
-        generatorError_.clear();
-        if (cfg_.distribution == Distribution::CustomJavaScript) {
-            RegenerateCurrent();
-        } else {
-            Redraw();
-        }
+        LoadGeneratorScript(Utf8ToWide(content));
     } else {
-        jsPreset_ = -1;
         sortScriptDisplayName_ = name;
-        UnfocusEditor();
-        SortEditor().SetText(text);
-        SortEditor().ClearErrorLine();
-        MarkAlgorithmChanged();
-        Redraw();
+        LoadSortScript(Utf8ToWide(content));
     }
 }
 

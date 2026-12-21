@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 namespace vs::ui {
 
@@ -60,40 +59,10 @@ void Panel::EnsureCache(const UiRenderContext& ctx) const {
     }
 
     // Copy the premultiplied pixels into a top-down DIB that GDI AlphaBlend can use.
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    info.bmiHeader.biWidth = pixelW;
-    info.bmiHeader.biHeight = -pixelH;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-
-    HDC screen = GetDC(nullptr);
-    cacheDc_ = CreateCompatibleDC(screen);
-    void* bits = nullptr;
-    cacheBitmap_ = CreateDIBSection(cacheDc_, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-    ReleaseDC(nullptr, screen);
-    cacheOldBitmap_ = SelectObject(cacheDc_, cacheBitmap_);
     cacheWidth_ = pixelW;
     cacheHeight_ = pixelH;
     cacheScale_ = scale;
-
-    if (bits) {
-        BitmapData data{};
-        Rect lockRect(0, 0, pixelW, pixelH);
-        if (chrome.LockBits(&lockRect, ImageLockModeRead, PixelFormat32bppPARGB, &data) == Ok) {
-            const int dstStride = pixelW * 4;
-            for (int y = 0; y < pixelH; ++y) {
-                std::memcpy(static_cast<unsigned char*>(bits) + static_cast<std::size_t>(y) * dstStride,
-                            static_cast<const unsigned char*>(data.Scan0) +
-                                static_cast<std::size_t>(y) * static_cast<std::size_t>(data.Stride),
-                            static_cast<std::size_t>(dstStride));
-            }
-            chrome.UnlockBits(&data);
-        } else {
-            std::memset(bits, 0, static_cast<std::size_t>(pixelW) * static_cast<std::size_t>(pixelH) * 4);
-        }
-    }
+    CreatePremultipliedDib(chrome, pixelW, pixelH, cacheDc_, cacheBitmap_, cacheOldBitmap_);
 }
 
 void Panel::Render(const UiRenderContext& ctx) const {

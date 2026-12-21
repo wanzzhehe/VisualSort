@@ -18,7 +18,6 @@ using std::min;
 namespace vs {
 
 std::wstring FormatCount(long long value);
-std::wstring FormatInt(int value);
 
 inline Gdiplus::Color Rgb(unsigned rgb, unsigned char alpha = 255) {
     return Gdiplus::Color(alpha, static_cast<unsigned char>((rgb >> 16) & 0xFF),
@@ -40,11 +39,15 @@ void FillRoundedRect(Gdiplus::Graphics& g, const Gdiplus::RectF& rect, float rad
 void DrawRoundedRect(Gdiplus::Graphics& g, const Gdiplus::RectF& rect, float radius,
                      const Gdiplus::Color& color, float width = 1.0f);
 void FillCircle(Gdiplus::Graphics& g, float cx, float cy, float radius, const Gdiplus::Color& color);
-void FillEllipse(Gdiplus::Graphics& g, const Gdiplus::RectF& rect, const Gdiplus::Color& color);
 void DrawLine(Gdiplus::Graphics& g, float x1, float y1, float x2, float y2,
               const Gdiplus::Color& color, float width = 1.0f);
-void DrawVerticalGradient(Gdiplus::Graphics& g, const Gdiplus::RectF& rect,
-                          const Gdiplus::Color& top, const Gdiplus::Color& bottom);
+
+// Copies a 32-bit PARGB bitmap of the given pixel size into a top-down DIB
+// section selected into a memory DC (ready for BitBlt / AlphaBlend with
+// premultiplied alpha). Returns false when the GDI objects could not be
+// created; the output handles stay null in that case.
+bool CreatePremultipliedDib(Gdiplus::Bitmap& source, int width, int height, HDC& outDc,
+                            HBITMAP& outBitmap, HGDIOBJ& outOldBitmap);
 
 Gdiplus::SizeF MeasureText(Gdiplus::Graphics& g, const std::wstring& text,
                            const Gdiplus::Font& font);

@@ -65,7 +65,7 @@ void ButtonWidget::Render(const UiRenderContext& ctx) const {
     if (!enabled_) {
         FillRoundedRect(g, rect, 11.0f, Rgb(0x111A2C));
         DrawRoundedRect(g, rect, 11.0f, Rgb(0x1D2940), 1.0f);
-        if (hasIcon) DrawIcon(g, icon_, iconCx, cy, Rgb(0x4C5C79), primary_);
+        if (hasIcon) DrawIcon(g, icon_, iconCx, cy, Rgb(0x4C5C79));
         DrawTextCentered(g, label_, font, textCx, cy, Rgb(0x4C5C79));
         return;
     }
@@ -78,7 +78,7 @@ void ButtonWidget::Render(const UiRenderContext& ctx) const {
         LinearGradientBrush brush(PointF(rect.X, rect.Y), PointF(rect.X, rect.GetBottom()), cTop, cBottom);
         FillRoundedRect(g, rect, 11.0f, brush);
         DrawRoundedRect(g, rect, 11.0f, Color(80, 255, 255, 255), 1.0f);
-        if (hasIcon) DrawIcon(g, icon_, iconCx, cy, Color(246, 250, 255), true);
+        if (hasIcon) DrawIcon(g, icon_, iconCx, cy, Color(246, 250, 255));
         DrawTextCentered(g, label_, font, textCx, cy, Color(250, 252, 255));
     } else {
         const Color bg = pressed ? Rgb(pal::BtnSecondaryPressed)
@@ -87,7 +87,7 @@ void ButtonWidget::Render(const UiRenderContext& ctx) const {
         const Color fg = hover ? Rgb(0xEDF3FF) : Rgb(0xCCD8EF);
         FillRoundedRect(g, rect, 11.0f, bg);
         DrawRoundedRect(g, rect, 11.0f, border, 1.0f);
-        if (hasIcon) DrawIcon(g, icon_, iconCx, cy, fg, false);
+        if (hasIcon) DrawIcon(g, icon_, iconCx, cy, fg);
         DrawTextCentered(g, label_, font, textCx, cy, fg);
     }
 }

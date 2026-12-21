@@ -3,8 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cwchar>
 
+#include "ui/core/chart_metrics.h"
 #include "ui/core/numeric_ranges.h"
 
 namespace vs {
@@ -46,7 +46,7 @@ void App::ClampRangesToSize() {
     ui::numeric::ClampRangeToSize(cfg_.size, rangeL_, rangeR_);
 }
 
-void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, VolumeControl& volume) {
+void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab) {
     const float W = logicalW;
     const float H = logicalH;
     const float margin = 18.0f;
@@ -80,15 +80,13 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
         barStyleSquare = RectF(barStyleRounded.GetRight() + 2.0f, chart.Y + 15.0f, segW, segH);
     }
 
-    // Header controls + volume popover geometry (owned by VolumeControl).
-    const RectF soundButton(W - margin - 112.0f, 15.0f, 112.0f, 34.0f);
+    // Header controls + volume popover geometry.
+    btnSound = RectF(W - margin - 112.0f, 15.0f, 112.0f, 34.0f);
     const float volumeW = 196.0f;
     const float volumeH = 50.0f;
-    const RectF volumePopup(soundButton.GetRight() - volumeW, soundButton.GetBottom() + 7.0f,
-                            volumeW, volumeH);
-    const RectF volumeTrack(volumePopup.X + 40.0f, volumePopup.Y + 22.0f, 100.0f, 6.0f);
-    volume.SetGeometry(VolumeControl::Geometry{soundButton, volumePopup, volumeTrack});
-    quickJsBadge = RectF(soundButton.X - 10.0f - 162.0f, 15.0f, 162.0f, 34.0f);
+    volumePopup = RectF(btnSound.GetRight() - volumeW, btnSound.GetBottom() + 7.0f, volumeW, volumeH);
+    volumeTrack = RectF(volumePopup.X + 40.0f, volumePopup.Y + 22.0f, 100.0f, 6.0f);
+    quickJsBadge = RectF(btnSound.X - 10.0f - 162.0f, 15.0f, 162.0f, 34.0f);
 
     // Sidebar cards.
     sidebarA = RectF(sidebarX, top, sidebarW, 238.0f);
@@ -211,24 +209,12 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
 
 
 void App::UpdateLayout() {
-    layout_.Compute(logicalW_, logicalH_, activeTab_, volume_);
+    layout_.Compute(logicalW_, logicalH_, activeTab_);
+    volume_.SetGeometry(VolumeControl::Geometry{layout_.btnSound, layout_.volumePopup, layout_.volumeTrack});
 }
 
-App::ChartGeom App::GetChartGeom() const {
-    ChartGeom c;
-    const int n = std::max(1, static_cast<int>(currentData_.size()));
-    c.plotLeft = layout_.chart.X + 58.0f;
-    c.plotRight = layout_.chart.GetRight() - 20.0f;
-    c.slotWidth = (c.plotRight - c.plotLeft) / static_cast<float>(n);
-    c.showValues = n <= 30;
-    c.laneTop = layout_.chart.Y + 100.0f;
-    c.barTopLimit = c.laneTop + 28.0f + (c.showValues ? 18.0f : 0.0f);
-    c.barsBottom = layout_.chart.GetBottom() - 38.0f;
-    if (c.barsBottom - c.barTopLimit < 70.0f) {
-        c.barTopLimit = c.barsBottom - 70.0f;
-    }
-    c.maxBarHeight = std::max(20.0f, c.barsBottom - c.barTopLimit);
-    return c;
+ui::ChartGeometry App::GetChartGeom() const {
+    return ui::ComputeChartGeometry(layout_.chart, static_cast<int>(currentData_.size()));
 }
 
 float App::ChartMaxValue() const {

@@ -4,6 +4,16 @@
 
 ## 开发记录
 
+### 冗余代码清理与逻辑简化
+- 布局共享：`AppLayout` 改为继承 `ui::UiLayout`，直接填充同一份几何快照；删除 `AppLayout` 重复声明的全部控件矩形字段、`UiLayout` 注释中过时的“App 负责命中测试 / Render 填充”描述，以及 `App::Render` 中每帧逐字段拷贝约 40 行布局快照的代码。音量浮层几何（`btnSound` / `volumePopup` / `volumeTrack`）改由 `Compute` 直接写入 `UiLayout`，`App::UpdateLayout` 同步到 `VolumeControl`，删除不再使用的 `VolumeControl::GetGeometry`。
+- 图表几何共享：`ChartGeometry` 与 `ComputeChartGeometry` 移入 `ui/core/chart_metrics.h`，`App::GetChartGeom`（指针悬停 / 提示映射）与 `ChartPanel` 共用同一套绘图区公式；删除 `App::ChartGeom` 与 `ChartPanel` 内重复的 `ComputeGeometry`。
+- DIB 缓存去重：新增 `CreatePremultipliedDib`（`ui/core/gdi_utils`），`Panel::EnsureCache` 与 `ChartPanel::EnsureSprite` 共用“PARGB 位图 → top-down DIB section”创建与像素拷贝逻辑，删除两处约 30 行重复代码。
+- 脚本文件处理去重：`ReadTextFileUtf8` 统一移除 UTF-8 BOM，删除 `app_actions.cpp` 中三处重复的 BOM 判断（`readFile` 读取的外部数据文件同样受益）；新增 `App::LoadSortScript` / `App::LoadGeneratorScript` 与 `ReadTextFileIfChanged`，供导入脚本、导入文件自动重载、外部编辑临时文件同步三条路径复用。
+- 播放逻辑简化：`PrepareSteps` 失败分支改用 `RewindPlayback(false)` 统一重置运行状态后再设置错误；`HandleStartPause` 合并重复的“步骤为空 / 已到末尾”立即完成分支；`PumpAnimation` 抽出 `frameDue` 判断替换四处重复的帧间隔检查；`DescribeStepText` 与 `TriggerStepAudio` 共用 `DataValueAt`。
+- 输入与面板清理：`OnKillFocus` 复用 `StopBlinkTimer()`，编辑器点击路径去掉 `FocusEditor()` 之后重复的 `StartBlinkTimer()`，两个编辑器的失焦 / 拖拽清理改为统一循环；`ScriptPanel` 的 JS 排序与 JS 生成器标签页共用底部“错误框 / 文件错误 / API 卡片”绘制；`DebugPopup` 的行高、内容顶部、底部内边距与文本内缩提升为类常量，供 `App::DebugVisibleLineCount` 复用，避免两处常量漂移。
+- 删除未引用代码：`gdi_utils` 的 `FormatInt` / `FillEllipse` / `DrawVerticalGradient`，`DrawIcon` 未使用的 `primary` 参数，`ButtonWidget::GetIcon / Enabled / Visible`，`CodeEditor::CharWidth / LineHeight / ErrorLine / LineCount` 与 `lineHeight_`、`Pos::operator!=`，`DropdownWidget::PopupContains`（`ItemAt` 改为未展开时返回 -1），`App::InRect`，`theme.h` 中 5 个未使用配色与 `tag` 字体，以及若干未使用 include。
+- 验证：构建无警告，测试 2668 / 2668 全部通过；UI 自动化回归截图确认初始界面、下拉弹层、脚本错误状态（`PrepareSteps` 重置路径、底部错误卡片）、图表与卡片缓存渲染无视觉回退。
+
 ### 修复编辑器滚轮滚动被每帧 SetBounds 重置的问题
 - 原因：`ScriptPanel::Update()` 每帧对两个 `CodeEditor` 调用 `SetBounds(layout.editor)`，而 `CodeEditor::SetBounds()` 无条件调用 `EnsureCaretVisible()`；光标位于第 0 行时，`EnsureCaretVisible()` 会把 `firstLine_` 拉回光标所在行，导致滚轮刚滚动就被下一帧重置为顶部（首次启动切换 JS 标签页后必现）。
 - 修复：`CodeEditor::SetBounds()` 在矩形（X / Y / Width / Height）未变化时直接返回，仅在实际尺寸或位置变化时重新执行光标 / 滚动夹取；`ScriptPanel::Update()` 仍可每帧同步边界。
@@ -128,7 +138,7 @@ VisualSort/
 │  ├─ app/                        应用控制器（按职责拆分，均实现 App 的成员函数）
 │  │  ├─ app.h                    控制器声明与状态
 │  │  ├─ app.cpp                  构造 / 析构与核心访问
-│  │  ├─ app_layout.h/.cpp        组合式布局控制器 AppLayout：控件矩形、弹层几何与滑块命中几何
+│  │  ├─ app_layout.h/.cpp        组合式布局控制器 AppLayout（继承 UiLayout）：填充全部控件几何快照与滑块命中几何
 │  │  ├─ field_editor.h/.cpp      组合式数值输入控制器 FieldEditor：字段文本、编辑缓冲与输入解析
 │  │  ├─ app_actions.cpp          数据生成、字段提交、脚本文件读写等动作实现
 │  │  ├─ app_commands.cpp         控件回调绑定（BindWidgetCallbacks）、下拉项表填充与选择处理
@@ -145,7 +155,7 @@ VisualSort/
 │  ├─ javascript/                 QuickJS 集成层：JS 排序运行器、JS 生成器运行器、预设
 │  ├─ audio/                      WinMM waveOut 音符合成器（支持音量）
 │  └─ ui/                         自绘 UI 组件树
-│     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、numeric_ranges、theme、gdi_utils
+│     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、chart_metrics、numeric_ranges、theme、gdi_utils
 │     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
 │     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
 │     ├─ overlays/                浮层：DebugPopup、Tooltip、VolumePopup

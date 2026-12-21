@@ -32,7 +32,6 @@ public:
     VolumeControl& operator=(const VolumeControl&) = delete;
 
     void SetGeometry(const Geometry& geometry) { geometry_ = geometry; }
-    const Geometry& GetGeometry() const { return geometry_; }
 
     bool PopupOpen() const { return popupOpen_; }
     bool Dragging() const { return dragging_; }

@@ -35,13 +35,11 @@ void App::FocusEditor() {
 
 void App::UnfocusEditor() {
     bool wasFocused = false;
-    if (SortEditor().Focused()) {
-        SortEditor().SetFocused(false);
-        wasFocused = true;
-    }
-    if (GeneratorEditor().Focused()) {
-        GeneratorEditor().SetFocused(false);
-        wasFocused = true;
+    for (CodeEditor* editor : {&SortEditor(), &GeneratorEditor()}) {
+        if (editor->Focused()) {
+            editor->SetFocused(false);
+            wasFocused = true;
+        }
     }
     if (wasFocused) StopBlinkTimer();
 }
@@ -99,11 +97,7 @@ void App::OnKillFocus() {
     fullRedrawPending_ = true;
     if (fieldEditor_.IsEditing()) CommitFieldEdit();
     if (openDropdown_) ClosePopup();
-    if (blinkTimerOn_) {
-        KillTimer(hwnd_, kTimerBlink);
-        blinkTimerOn_ = false;
-    }
-    caretBlinkVisible_ = true;
+    StopBlinkTimer();
     ClearPressedButton();
     if (volume_.Dragging()) {
         volume_.SetDragging(false);
@@ -115,13 +109,11 @@ void App::OnKillFocus() {
         ReleaseCapture();
     }
     bool wasDragging = false;
-    if (SortEditor().IsDragging()) {
-        SortEditor().MouseUp();
-        wasDragging = true;
-    }
-    if (GeneratorEditor().IsDragging()) {
-        GeneratorEditor().MouseUp();
-        wasDragging = true;
+    for (CodeEditor* editor : {&SortEditor(), &GeneratorEditor()}) {
+        if (editor->IsDragging()) {
+            editor->MouseUp();
+            wasDragging = true;
+        }
     }
     if (wasDragging) ReleaseCapture();
     Redraw();
@@ -225,7 +217,7 @@ void App::OnMouseMove(float x, float y) {
         return;
     }
     int hover = -1;
-    const ChartGeom geom = GetChartGeom();
+    const ui::ChartGeometry geom = GetChartGeom();
     const int dataCount = static_cast<int>(currentData_.size());
     if (dataCount > 0 && y >= geom.laneTop && y <= geom.barsBottom + 26.0f) {
         // Hover mapping follows the exact same bar/gap layout as the chart.
@@ -316,10 +308,9 @@ void App::OnLButtonDown(float x, float y) {
 
     // Code editor (sorting script or data generator, depending on the active tab).
     if (IsJsTabActive() && layout_.editor.Contains(x, y)) {
-        FocusEditor();
+        FocusEditor();  // also starts the blink timer
         ActiveEditor().MouseDown(x, y, (GetKeyState(VK_SHIFT) & 0x8000) != 0);
         SetCapture(hwnd_);
-        StartBlinkTimer();
         Redraw();
         return;
     }

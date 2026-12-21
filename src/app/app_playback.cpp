@@ -15,11 +15,13 @@ using namespace detail;
 
 namespace {
 
+int DataValueAt(const std::vector<int>& data, int index) {
+    if (index < 0 || index >= static_cast<int>(data.size())) return 0;
+    return data[static_cast<std::size_t>(index)];
+}
+
 std::wstring DescribeStepText(const Step& s, const std::vector<int>& data) {
-    auto val = [&data](int idx) -> int {
-        if (idx < 0 || idx >= static_cast<int>(data.size())) return 0;
-        return data[static_cast<std::size_t>(idx)];
-    };
+    auto val = [&data](int idx) { return DataValueAt(data, idx); };
     auto at = [](int idx) { return L"a[" + std::to_wstring(idx) + L"]"; };
 
     switch (s.type) {
@@ -121,25 +123,10 @@ bool App::PrepareSteps() {
     AppendDebugOutput(result.debugOutput);
 
     if (!result.ok) {
+        // Reset the run state exactly like a rewind, then mark the error.
+        RewindPlayback(false);
         errorMessage_ = Utf8ToWide(result.error);
-        steps_.clear();
-        stepsReady_ = false;
-        stepIndex_ = 0;
-        stepAccum_ = 0.0;
-        stats_.reset();
-        currentData_ = initialData_;
-        verifyMarks_.assign(initialData_.size(), 0);
-        animFrom_.resize(initialData_.size());
-        animTo_.resize(initialData_.size());
-        for (std::size_t i = 0; i < initialData_.size(); ++i) {
-            animFrom_[i] = animTo_[i] = static_cast<float>(initialData_[i]);
-        }
-        hasActiveStep_ = false;
-        activeOpText_.clear();
         state_ = PlayState::Error;
-        finalSorted_ = false;
-        verifying_ = false;
-        verifyWrongMarks_.clear();
         statusDetail_ = L"执行失败";
         if (algoMode_ == AlgoMode::JavaScript) {
             SortEditor().SetErrorLine(ParseErrorLineFromMessage(result.error));
@@ -177,10 +164,7 @@ void App::ApplyStepForPlayback(const Step& step, std::chrono::steady_clock::time
 void App::TriggerStepAudio(const Step& step) {
     if (!audio_.Available() || !audio_.Enabled()) return;
     const int maxValue = std::max(1, static_cast<int>(std::lround(ChartMaxValue())));
-    auto valueAt = [this](int idx) -> int {
-        if (idx < 0 || idx >= static_cast<int>(currentData_.size())) return 0;
-        return currentData_[static_cast<std::size_t>(idx)];
-    };
+    auto valueAt = [this](int idx) { return DataValueAt(currentData_, idx); };
     switch (step.type) {
         case StepType::Compare:
             audio_.PlayPair(valueAt(step.i), valueAt(step.j), maxValue, 48);
@@ -294,6 +278,9 @@ void App::FinishPlayback() {
 App::AnimPumpResult App::PumpAnimation() {
     const auto now = std::chrono::steady_clock::now();
     constexpr double kFrameIntervalSec = 0.015;  // repaint cadence: ~62 fps
+    const auto frameDue = [&] {
+        return std::chrono::duration<double>(now - lastPaintRequest_).count() >= kFrameIntervalSec;
+    };
     bool requestPaint = false;
     bool active = false;
 
@@ -339,10 +326,7 @@ App::AnimPumpResult App::PumpAnimation() {
         if (state_ == PlayState::Playing) {
             active = true;
             const bool animating = appliedAny || AnimProgressAt(now) < 1.0f;
-            if (animating &&
-                std::chrono::duration<double>(now - lastPaintRequest_).count() >= kFrameIntervalSec) {
-                requestPaint = true;
-            }
+            if (animating && frameDue()) requestPaint = true;
         } else if (state_ == PlayState::Completed) {
             requestPaint = true;  // just finished: show the start of verification immediately
             active = verifying_;
@@ -351,22 +335,17 @@ App::AnimPumpResult App::PumpAnimation() {
         active = AdvanceVerification(now);
         if (!active) {
             requestPaint = true;  // final verified / red-misplaced frame
-        } else if (std::chrono::duration<double>(now - lastPaintRequest_).count() >= kFrameIntervalSec) {
+        } else if (frameDue()) {
             requestPaint = true;
         }
     } else if (state_ == PlayState::Paused || state_ == PlayState::Completed) {
         active = AnimProgressAt(now) < 1.0f;
-        if (active &&
-            std::chrono::duration<double>(now - lastPaintRequest_).count() >= kFrameIntervalSec) {
-            requestPaint = true;
-        }
+        if (active && frameDue()) requestPaint = true;
     }
 
     if (chartPanel_.ChipAnimating()) {
         active = true;
-        if (std::chrono::duration<double>(now - lastPaintRequest_).count() >= kFrameIntervalSec) {
-            requestPaint = true;
-        }
+        if (frameDue()) requestPaint = true;
     }
 
     if (requestPaint) {
@@ -418,17 +397,8 @@ void App::HandleStartPause() {
         fresh = true;
     }
 
-    if (steps_.empty()) {
-        const auto now = std::chrono::steady_clock::now();
-        animStart_ = now - std::chrono::seconds(1);
-        animDuration_ = 0.01f;
-        lastTick_ = now;
-        FinishPlayback();
-        Redraw();
-        return;
-    }
-
-    if (stepIndex_ >= steps_.size()) {
+    if (steps_.empty() || stepIndex_ >= steps_.size()) {
+        // Nothing left to animate: finish immediately and enter verification.
         const auto now = std::chrono::steady_clock::now();
         animStart_ = now - std::chrono::seconds(1);
         animDuration_ = 0.01f;

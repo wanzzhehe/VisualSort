@@ -11,12 +11,6 @@ namespace vs::ui {
 
 using namespace Gdiplus;
 
-namespace {
-constexpr float kDebugLineHeight = 17.0f;
-constexpr float kDebugContentTop = 56.0f;
-constexpr float kDebugBottomPad = 16.0f;
-}  // namespace
-
 DebugPopup::DebugPopup() {
     clearButton_.SetLabel(L"清空");
     closeButton_.SetLabel(L"关闭");
@@ -57,13 +51,13 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
     clearButton_.Render(ctx);
     closeButton_.Render(ctx);
 
-    const RectF content(box.X + 16.0f, box.Y + kDebugContentTop,
-                        box.Width - 32.0f, box.Height - kDebugContentTop - kDebugBottomPad);
+    const RectF content(box.X + 16.0f, box.Y + kContentTop,
+                        box.Width - 32.0f, box.Height - kContentTop - kBottomPad);
     FillRoundedRect(g, content, 9.0f, Rgb(0x091221));
     DrawRoundedRect(g, content, 9.0f, Rgb(0x1B2942), 1.0f);
 
-    const RectF textRect(content.X + 10.0f, content.Y + 8.0f,
-                         content.Width - 20.0f, content.Height - 16.0f);
+    const RectF textRect(content.X + 10.0f, content.Y + kTextInset,
+                         content.Width - 20.0f, content.Height - 2.0f * kTextInset);
     if (textRect.Width <= 0.0f || textRect.Height <= 0.0f) return;
 
     std::vector<std::wstring> lines;
@@ -77,7 +71,7 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
         }
     }
     const bool empty = debug.text->empty();
-    const int visibleLines = std::max(1, static_cast<int>(std::floor(textRect.Height / kDebugLineHeight)));
+    const int visibleLines = std::max(1, static_cast<int>(std::floor(textRect.Height / kLineHeight)));
     const int maxScroll = std::max(0, static_cast<int>(lines.size()) - visibleLines);
     const int startLine = debug.followTail
                               ? maxScroll
@@ -87,14 +81,14 @@ void DebugPopup::Render(const UiRenderContext& ctx) const {
     g.SetClip(textRect, CombineModeReplace);
     if (empty) {
         DrawTextInRect(g, L"（暂无调试输出）", fonts.small,
-                       RectF(textRect.X, textRect.Y, textRect.Width, kDebugLineHeight),
+                       RectF(textRect.X, textRect.Y, textRect.Width, kLineHeight),
                        Rgb(0x667795), StringAlignmentNear, StringAlignmentCenter);
     } else {
         for (int row = 0; row < visibleLines && startLine + row < static_cast<int>(lines.size()); ++row) {
             const std::wstring& line = lines[static_cast<std::size_t>(startLine + row)];
             if (line.empty()) continue;
             DrawTextExact(g, line, fonts.apiMono, textRect.X,
-                          textRect.Y + static_cast<float>(row) * kDebugLineHeight, Rgb(0xD6E1F7));
+                          textRect.Y + static_cast<float>(row) * kLineHeight, Rgb(0xD6E1F7));
         }
     }
     g.Restore(saved);

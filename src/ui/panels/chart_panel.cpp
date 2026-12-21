@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <vector>
 
 #include "ui/core/chart_metrics.h"
@@ -12,32 +11,6 @@ namespace vs::ui {
 using namespace Gdiplus;
 
 namespace {
-
-struct ChartGeometry {
-    float plotLeft = 0.0f;
-    float plotRight = 0.0f;
-    float slotWidth = 10.0f;
-    float laneTop = 0.0f;
-    float barTopLimit = 0.0f;
-    float barsBottom = 0.0f;
-    float maxBarHeight = 100.0f;
-    bool showValues = false;
-};
-
-ChartGeometry ComputeGeometry(const RectF& card, int n) {
-    ChartGeometry c;
-    const int count = std::max(1, n);
-    c.plotLeft = card.X + 58.0f;
-    c.plotRight = card.GetRight() - 20.0f;
-    c.slotWidth = (c.plotRight - c.plotLeft) / static_cast<float>(count);
-    c.showValues = count <= 30;
-    c.laneTop = card.Y + 100.0f;
-    c.barTopLimit = c.laneTop + 28.0f + (c.showValues ? 18.0f : 0.0f);
-    c.barsBottom = card.GetBottom() - 38.0f;
-    if (c.barsBottom - c.barTopLimit < 70.0f) c.barTopLimit = c.barsBottom - 70.0f;
-    c.maxBarHeight = std::max(20.0f, c.barsBottom - c.barTopLimit);
-    return c;
-}
 
 void FillTriangleDown(Graphics& g, float cx, float top, float halfWidth, float height, const Color& color) {
     PointF pts[3] = {{cx - halfWidth, top}, {cx + halfWidth, top}, {cx, top + height}};
@@ -185,37 +158,7 @@ const ChartPanel::CornerSprite* ChartPanel::EnsureSprite(int barWidth, int radiu
     sprite.height = h;
     sprite.bodyArgb = key;
     sprite.hasBand = hasBand;
-
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    info.bmiHeader.biWidth = w;
-    info.bmiHeader.biHeight = -h;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-
-    HDC screen = GetDC(nullptr);
-    sprite.dc = CreateCompatibleDC(screen);
-    void* bits = nullptr;
-    sprite.bitmap = CreateDIBSection(sprite.dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-    ReleaseDC(nullptr, screen);
-    sprite.oldBitmap = SelectObject(sprite.dc, sprite.bitmap);
-    if (bits) {
-        BitmapData data{};
-        Rect lockRect(0, 0, w, h);
-        if (chrome.LockBits(&lockRect, ImageLockModeRead, PixelFormat32bppPARGB, &data) == Ok) {
-            const int dstStride = w * 4;
-            for (int y = 0; y < h; ++y) {
-                std::memcpy(static_cast<unsigned char*>(bits) + static_cast<std::size_t>(y) * dstStride,
-                            static_cast<const unsigned char*>(data.Scan0) +
-                                static_cast<std::size_t>(y) * static_cast<std::size_t>(data.Stride),
-                            static_cast<std::size_t>(dstStride));
-            }
-            chrome.UnlockBits(&data);
-        } else {
-            std::memset(bits, 0, static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
-        }
-    }
+    CreatePremultipliedDib(chrome, w, h, sprite.dc, sprite.bitmap, sprite.oldBitmap);
     sprites_.push_back(sprite);
     return &sprites_.back();
 }
@@ -495,7 +438,7 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
     }
 
     if (n <= 0) return;
-    const ChartGeometry geom = ComputeGeometry(card, n);
+    const ChartGeometry geom = ComputeChartGeometry(card, n);
     // Uniform integer bar widths + constant integer gaps (shared with hover hit-testing).
     const ChartBarLayout bars = ComputeChartBarLayout(geom.plotLeft, geom.plotRight, n, ctx.dpiScale);
     const float maxValue = std::max(1.0f, model.maxValue);

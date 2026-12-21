@@ -53,8 +53,8 @@ void TestPopupGeometry() {
     VSTEST_CHECK(box.X == 100.0f && box.Width == 200.0f);
     VSTEST_CHECK(box.Y == 139.0f);
     VSTEST_CHECK(box.Height == 3.0f * 34.0f + 8.0f);
-    VSTEST_CHECK(dropdown.PopupContains(150.0f, 200.0f));
-    VSTEST_CHECK(!dropdown.PopupContains(50.0f, 200.0f));
+    VSTEST_CHECK(box.Contains(150.0f, 200.0f));
+    VSTEST_CHECK(!box.Contains(50.0f, 200.0f));
 
     VSTEST_CHECK(dropdown.ItemAt(150.0f, box.Y + 4.0f + 5.0f) == 0);
     VSTEST_CHECK(dropdown.ItemAt(150.0f, box.Y + 4.0f + 34.0f + 15.0f) == 1);
@@ -87,7 +87,7 @@ void TestHoverAndPick() {
 
     // Closed dropdown ignores keyboard handling and has no popup hit.
     VSTEST_CHECK(!dropdown.HandleKeyDown(VK_DOWN));
-    VSTEST_CHECK(!dropdown.PopupContains(20.0f, 60.0f));
+    VSTEST_CHECK(dropdown.ItemAt(20.0f, 60.0f) == -1);
 
     dropdown.Open();
     VSTEST_CHECK(dropdown.IsOpen());

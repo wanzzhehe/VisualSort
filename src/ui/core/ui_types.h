@@ -8,6 +8,7 @@ enum class BarCornerStyle { Rounded, Square };
 enum class SideTab { Builtin, JsSort, JsGenerator };
 enum class SliderDrag { None, Size, Speed };
 
+// Numeric input field slots shared by FieldEditor, AppLayout and numeric rules.
 enum FieldSlot {
     FieldMin = 0,
     FieldMax = 1,

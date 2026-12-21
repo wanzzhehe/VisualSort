@@ -99,10 +99,12 @@ int App::DebugTotalLineCount() const {
 }
 
 int App::DebugVisibleLineCount() const {
-    // Matches DebugPopup::Render: content top 56 + bottom padding 16 + inner 8*2,
-    // with 17 logical pixels per line.
-    const float textHeight = std::max(17.0f, layout_.debugPopup.Height - 56.0f - 16.0f - 16.0f);
-    return std::max(1, static_cast<int>(std::floor(textHeight / 17.0f)));
+    // Mirrors DebugPopup::Render using the popup's shared layout metrics.
+    using Popup = ui::DebugPopup;
+    const float textHeight = std::max(Popup::kLineHeight,
+                                      layout_.debugPopup.Height - Popup::kContentTop - Popup::kBottomPad -
+                                          2.0f * Popup::kTextInset);
+    return std::max(1, static_cast<int>(std::floor(textHeight / Popup::kLineHeight)));
 }
 
 App::CodeEditor& App::ActiveEditor() {

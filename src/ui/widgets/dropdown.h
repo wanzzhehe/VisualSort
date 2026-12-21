@@ -48,7 +48,6 @@ public:
 
     // Popup geometry in logical coordinates, derived from the trigger bounds.
     Gdiplus::RectF PopupRect() const;
-    bool PopupContains(float x, float y) const;
     // Item index under a point inside the list, or -1.
     int ItemAt(float x, float y) const;
     // Updates the highlighted item from a pointer position. Returns true when

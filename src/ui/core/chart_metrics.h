@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ui/core/gdi_utils.h"
+
 namespace vs::ui {
 
 // Shared bar geometry for the chart renderer and hover/hit-testing.
@@ -118,6 +120,34 @@ inline ChartBarLayout ComputeChartBarLayout(float plotLeft, float plotRight, int
             std::lround(plotLeft * layout.scale + (plotWidthPx - static_cast<float>(patternPx)) * 0.5f));
     }
     return layout;
+}
+
+// Plot geometry of the chart card (header lanes, plot bounds and bar scale).
+// Shared by the chart renderer and the app's pointer / tooltip mapping.
+struct ChartGeometry {
+    float plotLeft = 0.0f;
+    float plotRight = 0.0f;
+    float slotWidth = 10.0f;
+    float laneTop = 0.0f;
+    float barTopLimit = 0.0f;
+    float barsBottom = 0.0f;
+    float maxBarHeight = 100.0f;
+    bool showValues = false;
+};
+
+inline ChartGeometry ComputeChartGeometry(const Gdiplus::RectF& card, int count) {
+    ChartGeometry c;
+    const int n = std::max(1, count);
+    c.plotLeft = card.X + 58.0f;
+    c.plotRight = card.GetRight() - 20.0f;
+    c.slotWidth = (c.plotRight - c.plotLeft) / static_cast<float>(n);
+    c.showValues = n <= 30;
+    c.laneTop = card.Y + 100.0f;
+    c.barTopLimit = c.laneTop + 28.0f + (c.showValues ? 18.0f : 0.0f);
+    c.barsBottom = card.GetBottom() - 38.0f;
+    if (c.barsBottom - c.barTopLimit < 70.0f) c.barTopLimit = c.barsBottom - 70.0f;
+    c.maxBarHeight = std::max(20.0f, c.barsBottom - c.barTopLimit);
+    return c;
 }
 
 }  // namespace vs::ui

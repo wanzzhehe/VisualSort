@@ -30,7 +30,7 @@ void VolumePopup::Render(const UiRenderContext& ctx) const {
     const float cy = layout.volumeTrack.Y + layout.volumeTrack.Height * 0.5f;
     const bool enabled = ctx.model->header.audioEnabled;
     const Color iconColor = enabled ? Rgb(0xC4EEFF) : Rgb(0x7E90AF);
-    DrawIcon(g, enabled ? Icon::SpeakerOn : Icon::SpeakerOff, box.X + 20.0f, cy, iconColor, false);
+    DrawIcon(g, enabled ? Icon::SpeakerOn : Icon::SpeakerOff, box.X + 20.0f, cy, iconColor);
 
     SliderWidget slider;
     slider.SetBounds(layout.volumeTrack);
