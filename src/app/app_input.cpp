@@ -194,11 +194,18 @@ void App::OnMouseMove(float x, float y) {
         return;
     }
     if (IsJsTabActive() && ActiveEditor().IsDragging()) {
-        fullRedrawPending_ = true;
         volume_.SetPopupOpen(false);
         ActiveEditor().MouseMove(x, y);
         StartBlinkTimer();
-        Redraw();
+        if (smoothPlayback) {
+            // Keep the cheap playback frame path while selecting text: the
+            // selection is repainted by the next animation frame as a script
+            // panel-only update instead of a full-window redraw per mouse move.
+            scriptRedrawPending_ = true;
+        } else {
+            fullRedrawPending_ = true;
+            Redraw();
+        }
         return;
     }
 

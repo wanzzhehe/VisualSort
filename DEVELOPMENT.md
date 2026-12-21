@@ -4,6 +4,12 @@
 
 ## 开发记录
 
+### 修复播放期间编辑器拖选导致动画卡顿
+- 原因：`App::OnMouseMove` 在编辑器拖选分支中每次都置 `fullRedrawPending_ = true` 并 `Redraw()`；播放 / 校验动画运行期间每次鼠标移动都会触发一次整窗重绘（背景、顶栏、图表、侧栏全部重绘，约 14–20 ms），与动画帧竞争导致掉帧卡顿。
+- 修复：动画运行期间（`smoothPlayback`）拖选只更新编辑器选区并置新增的 `scriptRedrawPending_` 标记，不再每次移动整窗重绘；`PumpAnimation` 按常规约 15 ms 帧节奏为该标记调度一次重绘，`App::Render` 的快速播放帧路径在保留后备缓冲上只额外重绘 `ScriptPanel`（并清除标记），其余静态区域保持上一帧像素。非动画状态仍走原有整窗重绘；整窗重绘、鼠标释放后的下一次全量帧会清除该标记。
+- `tools/ui_auto.ps1` 新增 `down` / `up` 动作，便于自动化脚本模拟按住左键拖选。
+- 验证：UI 自动化在播放中按住左键在编辑器内拖选，选区高亮实时显示、播放步数与统计继续推进，无卡顿；单元测试全部通过。
+
 ### 冗余代码清理与逻辑简化
 - 布局共享：`AppLayout` 改为继承 `ui::UiLayout`，直接填充同一份几何快照；删除 `AppLayout` 重复声明的全部控件矩形字段、`UiLayout` 注释中过时的“App 负责命中测试 / Render 填充”描述，以及 `App::Render` 中每帧逐字段拷贝约 40 行布局快照的代码。音量浮层几何（`btnSound` / `volumePopup` / `volumeTrack`）改由 `Compute` 直接写入 `UiLayout`，`App::UpdateLayout` 同步到 `VolumeControl`，删除不再使用的 `VolumeControl::GetGeometry`。
 - 图表几何共享：`ChartGeometry` 与 `ComputeChartGeometry` 移入 `ui/core/chart_metrics.h`，`App::GetChartGeom`（指针悬停 / 提示映射）与 `ChartPanel` 共用同一套绘图区公式；删除 `App::ChartGeom` 与 `ChartPanel` 内重复的 `ComputeGeometry`。

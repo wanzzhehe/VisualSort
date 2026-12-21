@@ -347,6 +347,12 @@ App::AnimPumpResult App::PumpAnimation() {
         active = true;
         if (frameDue()) requestPaint = true;
     }
+    if (scriptRedrawPending_) {
+        // Editor selection drag during playback requests a partial repaint,
+        // delivered at the regular animation frame cadence.
+        active = true;
+        if (frameDue()) requestPaint = true;
+    }
 
     if (requestPaint) {
         lastPaintRequest_ = now;

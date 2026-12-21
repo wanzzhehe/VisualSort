@@ -279,6 +279,9 @@ private:
     // requests a full repaint of the static shell (background/header/sidebar).
     bool fullRedrawPending_ = true;
     bool animationFramePending_ = false;
+    // Set while dragging a selection in the code editor during playback: the
+    // next fast playback frame repaints only the script panel.
+    bool scriptRedrawPending_ = false;
 
     // Debug output popup state.
     bool debugPopupVisible_ = false;

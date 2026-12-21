@@ -256,6 +256,15 @@ void App::Render(Graphics& g) {
             playbackPanel_.Update(ctx);
             playbackPanel_.Render(ctx);
         }
+        if (scriptRedrawPending_) {
+            // Text selection drag in the script editor during playback: the
+            // rest of the static shell stays valid in the backbuffer, so only
+            // the sidebar card is repainted.
+            scriptPanel_.SetBounds(layout_.sidebarB);
+            scriptPanel_.Update(ctx);
+            scriptPanel_.Render(ctx);
+            scriptRedrawPending_ = false;
+        }
         volume_.UpdateOverlay(g, ctx);
         if (debugPopupVisible_) {
             debugPopup_.SetBounds(layout_.debugPopup);
@@ -267,6 +276,7 @@ void App::Render(Graphics& g) {
 
     volume_.ClearOverlayOnlyRedraw();
     fullRedrawPending_ = false;
+    scriptRedrawPending_ = false;
     backgroundPanel_.Render(ctx);
     headerPanel_.Update(ctx);
     headerPanel_.Render(ctx);
