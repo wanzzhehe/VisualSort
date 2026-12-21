@@ -97,9 +97,53 @@ void TestTabIndentNotifications() {
     VSTEST_CHECK(changes == 2);
 }
 
+void TestWheelScrollSurvivesPerFrameSetBounds() {
+    VSTEST_SECTION("Wheel scrolling is preserved when bounds are refreshed every frame");
+    CodeEditor editor;
+    const Gdiplus::RectF bounds(0.0f, 0.0f, 400.0f, 140.0f);  // 6 visible lines
+    editor.SetBounds(bounds);
+
+    std::wstring text;
+    for (int i = 0; i < 30; ++i) {
+        if (i > 0) text += L'\n';
+        text += L"line " + std::to_wstring(i);
+    }
+    editor.SetText(text);
+    editor.SetFocused(true);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 0);
+
+    // Scroll down three lines; the view must stay there even though panels
+    // call SetBounds() again on every frame.
+    editor.Wheel(-120, false);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 3);
+    editor.SetBounds(bounds);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 3);
+    editor.Wheel(-240, false);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 9);
+    editor.SetBounds(bounds);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 9);
+
+    // Scrolling back up works and clamps at the top.
+    editor.Wheel(120, false);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 6);
+    editor.Wheel(1200, false);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 0);
+
+    // A real bounds change still re-clamps the view (the caret at line 0 is
+    // brought back into view instead of leaving the old scroll offset).
+    editor.Wheel(-12000, false);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 30 - 6);
+    editor.SetBounds(Gdiplus::RectF(0.0f, 0.0f, 400.0f, 700.0f));  // 34 visible lines
+    VSTEST_CHECK(editor.FirstVisibleLine() == 0);
+    // With the taller view the whole 30-line text fits, so wheel cannot scroll.
+    editor.Wheel(-120, false);
+    VSTEST_CHECK(editor.FirstVisibleLine() == 0);
+}
+
 }  // namespace
 
 VSTEST_SUITE("ui.code_editor", RunUiCodeEditorSuite) {
     TestTextChangedCallback();
     TestTabIndentNotifications();
+    TestWheelScrollSurvivesPerFrameSetBounds();
 }

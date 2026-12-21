@@ -116,6 +116,12 @@ std::wstring CodeEditor::Text() const {
 }
 
 void CodeEditor::SetBounds(const Gdiplus::RectF& bounds) {
+    // Panels refresh widget bounds every frame; only re-run the caret/scroll
+    // clamp when the rectangle actually changed so a scrolled view is kept.
+    if (bounds_.X == bounds.X && bounds_.Y == bounds.Y && bounds_.Width == bounds.Width &&
+        bounds_.Height == bounds.Height) {
+        return;
+    }
     UiComponent::SetBounds(bounds);
     EnsureCaretVisible();
 }

@@ -4,6 +4,11 @@
 
 ## 开发记录
 
+### 修复编辑器滚轮滚动被每帧 SetBounds 重置的问题
+- 原因：`ScriptPanel::Update()` 每帧对两个 `CodeEditor` 调用 `SetBounds(layout.editor)`，而 `CodeEditor::SetBounds()` 无条件调用 `EnsureCaretVisible()`；光标位于第 0 行时，`EnsureCaretVisible()` 会把 `firstLine_` 拉回光标所在行，导致滚轮刚滚动就被下一帧重置为顶部（首次启动切换 JS 标签页后必现）。
+- 修复：`CodeEditor::SetBounds()` 在矩形（X / Y / Width / Height）未变化时直接返回，仅在实际尺寸或位置变化时重新执行光标 / 滚动夹取；`ScriptPanel::Update()` 仍可每帧同步边界。
+- `ui.code_editor` 新增滚轮回归测试：每帧重复 `SetBounds` 时保持滚动位置、滚轮上下滚动与顶部夹取、真实尺寸变化时重新夹取、内容全部可见时无法滚动。
+
 ### 下拉框与编辑器组件化（自持列表 / 逻辑与变更回调）
 - `DropdownWidget` 自带完整下拉逻辑：内部持有 `items_`、`selectedIndex_`、`displayText_`（自定义 / 外部脚本时的显示覆盖）、`open_` 与 `hoveredItem_`，以及静态项表填充（`SetItems`）、选中同步（`SetSelectedIndex`）、视图高度（`SetViewHeight`）和 `OnSelect(int)` 回调；弹层几何（`PopupRect` 依据触发器矩形的下方 5px 放置、超出视图底部时自动上翻并夹取）、条目命中（`ItemAt`）、悬停高亮（`UpdatePopupHover` 返回是否变化）、键盘导航（Up / Down 循环、Enter / Space 提交、Esc 关闭，`HandleKeyDown`）、点击提交（`Pick` 关闭后设置选中并触发 `OnSelect`）以及弹层列表绘制（`RenderPopup`，原 `PopupMenu` 浮层绘制全部移入控件）均由控件自己完成。
 - 删除 `PopupMenu` 浮层、`PopupModel` / `UiModel::popup`、`DropdownId` 枚举、`App::PopupRect / PopupItemAt / DropdownCount / DropdownSelected / DropdownItem / DropdownDisplayText / DropdownTriggerRect / ApplyDropdown`、`AppLayout::PopupRect / DropdownTrigger`、`ActionRegistry<DropdownId, int>` 与 `action_registry.h`。`App::openDropdown_` 改为 `ui::DropdownWidget*`：只负责“同时只有一个列表展开”的协调、把鼠标 / 键盘 / 滚轮事件转发给打开的下拉框、在 `App::Render` 末尾调用 `openDropdown_->RenderPopup(ctx)` 叠加绘制；`App::BindWidgetCallbacks()` 填充四个下拉框的静态项表并绑定 `OnSelect` 与触发按钮回调。
@@ -231,5 +236,5 @@ ctest --test-dir build --output-on-failure
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
 | `ui.button_widget` | `tests/ui/test_button_widget.cpp` | 53 | `ButtonWidget` 按下 / 释放 / 点击回调协议、`Click()` 程序化激活、禁用与隐藏拦截、`OnHover` 进入 / 离开与弹出层抑制、`UiComponent::HitButton` 注册顺序与隐藏回退、`PlaybackPanel` 按钮回调与禁用联动 |
 | `ui.dropdown_widget` | `tests/ui/test_dropdown_widget.cpp` | 60 | `DropdownWidget` 自带项表 / 选中项 / 显示覆盖、弹层几何与底部上翻、条目命中与边距、悬停高亮变化检测、鼠标点击与键盘 Up / Down / Enter / Space / Esc 选择、无效 / 关外操作与触发按钮回调 |
-| `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 40 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调 |
-| **合计** |  | **2658** | 9 个套件全部通过（`PASS VisualSort tests: 2658 / 2658 checks passed in 9 suites`） |
+| `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 50 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调；滚轮滚动在每帧 `SetBounds` 下保持位置、上下滚动与夹取、尺寸变化重新夹取 |
+| **合计** |  | **2668** | 9 个套件全部通过（`PASS VisualSort tests: 2668 / 2668 checks passed in 9 suites`） |
