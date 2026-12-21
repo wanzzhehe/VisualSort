@@ -4,6 +4,9 @@
 
 ## 开发记录
 
+### 按参考样式重绘右上角窗口控制按钮图标
+- `WindowButtonWidget` 图标改为参考图样式：圆角细描边（1.35 逻辑像素，圆头线帽 / 圆角连接）；最小化为与方框等宽的短横线；最大化为单一圆角方框（`BuildRoundedRectPath`，圆角 1.8）；还原为两个错位叠加的圆角方框（前框在左下、后框在右上，使用 `CombineModeExclude` 裁剪掉被前框遮挡的部分，仅露出顶部 / 右侧边角）；关闭为等宽 X。保留原有悬停 / 按下圆角高亮与关闭按钮红色悬停。验证：放大截图确认普通与最大化（还原图标）两种状态均与参考图一致。
+
 ### 恢复自定义标题栏的最小化 / 最大化 / 还原平滑动画
 - 原因：DWM 与 Shell 依据窗口样式位决定窗口是否属于“标准带标题栏的顶层窗口”。此前的无边框实现使用 `WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU`（缺少 `WS_CAPTION`），系统将其视为弹出窗口，从而跳过最小化 / 最大化 / 还原的 DWM 动画与部分贴靠行为。
 - 参考 Electron / OpenCode Desktop 等自定义标题栏（`titleBarStyle: 'hidden'` / frameless）的做法：保留标准窗口样式位（Electron 在 frameless 下仍显式保留 `WS_CAPTION | WS_OVERLAPPED | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX`），仅通过 `WM_NCCALCSIZE` 与客户区自绘把标题栏“视觉上隐藏”，窗口动画、阴影、Snap 与任务栏过渡仍由系统原生处理。
