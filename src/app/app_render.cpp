@@ -75,6 +75,8 @@ void App::Render(Graphics& g) {
         c.maxValue = ChartMaxValue();
         if (IsGeneratorErrorActive()) {
             c.opText = L"自定义数据生成器执行失败 · 请查看右侧“JS 生成器”面板并修复脚本";
+        } else if (state_ == PlayState::Error && algoMode_ == AlgoMode::JavaScript) {
+            c.opText = L"自定义排序脚本执行失败 · 请查看右侧“JS 排序”面板并修复脚本";
         } else if (state_ == PlayState::Error) {
             c.opText = errorMessage_.empty() ? L"执行失败" : CollapseToSingleLine(errorMessage_);
         } else if (state_ == PlayState::Completed) {
