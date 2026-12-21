@@ -23,7 +23,6 @@ add_library(visualsort_ui STATIC
     panels/playback_panel.cpp
     panels/data_panel.cpp
     panels/script_panel.cpp
-    panels/title_bar_panel.cpp
     overlays/debug_popup.cpp
     overlays/tooltip.cpp
     overlays/volume_popup.cpp

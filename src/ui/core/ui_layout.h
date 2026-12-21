@@ -5,8 +5,9 @@
 
 namespace vs::ui {
 
-// Height of the custom-drawn window title bar (logical pixels).
-inline constexpr float kTitleBarHeight = 34.0f;
+// Height of the header row that doubles as the custom window title bar
+// (logical pixels): the window procedure reports this strip as HTCAPTION.
+inline constexpr float kTitleBarHeight = 64.0f;
 
 // Geometry snapshot of every widget for one layout pass. Owned by AppLayout
 // (which fills it in Compute()) and passed to all UI components through

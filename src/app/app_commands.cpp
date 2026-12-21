@@ -53,12 +53,12 @@ void App::BindWidgetCallbacks() {
     bind(playbackPanel_.SkipButton(), [this] { HandleSkipToEnd(); });
     bind(playbackPanel_.ResetButton(), [this] { HandleReset(); });
 
-    // Custom title bar window controls.
-    bind(titleBarPanel_.MinimizeButton(), [this] { ShowWindow(hwnd_, SW_MINIMIZE); });
-    bind(titleBarPanel_.MaximizeButton(), [this] {
+    // Custom title bar captions (right end of the header row).
+    bind(headerPanel_.MinimizeButton(), [this] { ShowWindow(hwnd_, SW_MINIMIZE); });
+    bind(headerPanel_.MaximizeButton(), [this] {
         ShowWindow(hwnd_, IsZoomed(hwnd_) ? SW_RESTORE : SW_MAXIMIZE);
     });
-    bind(titleBarPanel_.CloseButton(), [this] { PostMessageW(hwnd_, WM_CLOSE, 0, 0); });
+    bind(headerPanel_.CloseButton(), [this] { PostMessageW(hwnd_, WM_CLOSE, 0, 0); });
 
     // Data / appearance controls.
     bind(dataPanel_.RegenButton(), [this] {

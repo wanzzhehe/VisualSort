@@ -23,7 +23,7 @@ using std::min;
 namespace {
 
 constexpr int kMinClientWidth = 1160;
-constexpr int kMinClientHeight = 672 + static_cast<int>(vs::ui::kTitleBarHeight);
+constexpr int kMinClientHeight = 672;
 // Borderless resizable window: the native caption is replaced by the custom
 // title bar drawn inside the client area, while WS_THICKFRAME keeps native
 // resize borders, Aero Snap, DWM shadow and maximize behaviour.
@@ -150,7 +150,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             const float lx = static_cast<float>(pt.x) / scale;
             const float ly = static_cast<float>(pt.y) / scale;
             if (ly >= 0.0f && ly < vs::ui::kTitleBarHeight) {
-                return gApp->HitTitleBarControl(lx, ly) ? HTCLIENT : HTCAPTION;
+                return gApp->IsHeaderControl(lx, ly) ? HTCLIENT : HTCAPTION;
             }
             return HTCLIENT;
         }
@@ -374,8 +374,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
     const float workHeight = static_cast<float>(workArea.bottom - workArea.top) / scale;
 
     float clientLogicalW = std::clamp(workWidth - 32.0f, 900.0f, 1440.0f);
-    float clientLogicalH = std::clamp(workHeight - 16.0f, 600.0f + vs::ui::kTitleBarHeight,
-                                      900.0f + vs::ui::kTitleBarHeight);
+    float clientLogicalH = std::clamp(workHeight - 16.0f, 600.0f, 900.0f);
 
     auto computeWindowRect = [&](float logicalW, float logicalH) {
         RECT r{0, 0, static_cast<LONG>(std::lround(logicalW * scale)), static_cast<LONG>(std::lround(logicalH * scale))};
@@ -393,7 +392,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*previousInstance*/, LPSTR /*c
             adjusted = true;
         }
         if (wh > workArea.bottom - workArea.top) {
-            clientLogicalH = std::max(672.0f + vs::ui::kTitleBarHeight,
+            clientLogicalH = std::max(672.0f,
                                       clientLogicalH - static_cast<float>(wh - (workArea.bottom - workArea.top)) / scale);
             adjusted = true;
         }

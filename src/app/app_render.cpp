@@ -281,8 +281,6 @@ void App::Render(Graphics& g) {
     fullRedrawPending_ = false;
     scriptRedrawPending_ = false;
     backgroundPanel_.Render(ctx);
-    titleBarPanel_.Update(ctx);
-    titleBarPanel_.Render(ctx);
     headerPanel_.Update(ctx);
     headerPanel_.Render(ctx);
     statsPanel_.Render(ctx);

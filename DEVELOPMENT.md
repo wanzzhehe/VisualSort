@@ -4,6 +4,12 @@
 
 ## 开发记录
 
+### 合并自定义标题栏与顶部栏（按参考样式）
+- 参考样式要求窗口按钮位于顶部栏右上角、QuickJS 状态徽标与音效开关左移让位，因此移除独立的 34px 迷你标题栏条带与 `TitleBarPanel`，由 `HeaderPanel` 同时承担顶部栏与自定义标题栏渲染：左侧保留 Logo / VisualSort 标题，右侧依次为 QuickJS 状态徽标、音效开关、最小化 / 最大化（还原）/ 关闭按钮（`WindowButtonWidget` 仍为独立控件，`HeaderPanel` 持有并注册到命中测试）。
+- 布局恢复单行顶栏：`AppLayout::Compute` 中 `top` 恢复为 `76`，标题栏窗口按钮放在顶栏右侧（`46×34` 逻辑像素、`y = 15`，关闭按钮贴右边缘），音效开关右缘贴齐 `btnWinMin.X - 10`、QuickJS 徽标紧随其左；统计、图表、侧栏等高度与原先一致，窗口最小客户区高度恢复为 `672`，初始高度恢复为 `clamp(workHeight - 16, 600, 900)`。`kTitleBarHeight` 改为 `64`（整个顶栏行作为拖动 / 双击最大化区域）。
+- `WM_NCHITTEST` 对顶栏行内所有交互控件（`App::IsHeaderControl`，即 `HeaderPanel` 注册的音效开关与三个窗口按钮）返回 `HTCLIENT`，其余区域返回 `HTCAPTION`；`App::HitButton` / `CursorAt` 通过 `HeaderPanel` 命中按钮。`BindWidgetCallbacks()` 将窗口按钮绑定到最小化 / 最大化还原 / 关闭。
+- 验证：项栏截图确认 QuickJS 徽标、音效开关左移并与右上角窗口按钮同一行对齐；自动化点击最大化（填满工作区、图标切换为还原）、还原、关闭均正常；构建无警告，测试全部通过。
+
 ### 自定义标题栏（不使用原生标题栏）
 - 主窗口改为 `WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU` 样式并带 `WS_EX_APPWINDOW`：不再显示系统原生标题栏，同时保留原生缩放边框、Aero Snap、DWM 阴影、任务栏按钮与 Alt+Tab。`WM_NCHITTEST` 中，`ui::kTitleBarHeight`（34 逻辑像素）高度的标题栏条带除标题栏按钮外返回 `HTCAPTION`（由系统处理拖动、双击最大化 / 还原、右键系统菜单与贴靠），按钮区域返回 `HTCLIENT` 由 `App` 正常处理，其余区域沿用 `DefWindowProc` 的原生缩放命中结果。
 - 新增 `ui/panels/title_bar_panel.*` 与 `ui/widgets/window_button.*`：`TitleBarPanel` 自绘标题栏底色、底部分割线、迷你应用图标与标题“VisualSort — 排序算法可视化”，并持有最小化 / 最大化（还原）/ 关闭三个 `WindowButtonWidget`（悬停浅色圆角高亮、关闭按钮悬停红色、矢量图标；窗口最大化时切换为还原图标）。按钮通过 `BindWidgetCallbacks()` 绑定 `ShowWindow(SW_MINIMIZE)`、最大化 / 还原切换与 `PostMessage(WM_CLOSE)`；`App::HitTitleBarControl` 暴露按钮命中供窗口过程区分 `HTCLIENT` / `HTCAPTION`。
@@ -187,7 +193,7 @@ VisualSort/
 │  └─ ui/                         自绘 UI 组件树
 │     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、chart_metrics、numeric_ranges、theme、gdi_utils
 │     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、WindowButtonWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
-│     ├─ panels/                  功能面板：Background / TitleBar / Header / Stats / Chart / Playback / Data / Script
+│     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
 │     ├─ overlays/                浮层：DebugPopup、Tooltip、VolumePopup
 │     ├─ editor/                  CodeEditor（继承 UiComponent）
 │     └─ CMakeLists.txt
@@ -221,8 +227,7 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
 │  ├─ ScriptPanel           内置算法档案 / JS 排序 / JS 生成器三个标签页（持有两个 CodeEditor 与全部控件）
 │  └─ StatCardWidget        单张统计卡片（由 StatsPanel 复用 4 次）
 ├─ BackgroundPanel          背景渐变与辉光（DIB 缓存 + BitBlt）
-├─ TitleBarPanel            自绘标题栏：应用图标、窗口标题、最小化 / 最大化还原 / 关闭按钮
-├─ HeaderPanel              标题、状态徽标、音效开关（位于自定义标题栏下方）
+├─ HeaderPanel              标题、状态徽标、音效开关与自定义标题栏窗口按钮（最小化 / 最大化还原 / 关闭）
 ├─ StatsPanel               4 张统计卡片的组合
 ├─ CodeEditor               自绘代码编辑器（选区、撤销重做、语法着色、输入法字符、OnTextChanged 回调）
 ├─ Tooltip                 柱状图悬停提示浮层
