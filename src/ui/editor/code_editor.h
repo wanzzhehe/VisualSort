@@ -39,6 +39,9 @@ public:
     void ClearErrorLine();
 
     void MouseDown(float x, float y, bool shift);
+    // Double click selects the word under the pointer (or the whole line when
+    // clicking the line-number gutter) and starts a drag from that selection.
+    void MouseDoubleClick(float x, float y);
     void MouseMove(float x, float y);
     void MouseUp();
     void Wheel(int delta, bool horizontal);

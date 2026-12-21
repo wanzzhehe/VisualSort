@@ -84,7 +84,7 @@ cmake --build build
 ### 代码编辑器快捷键
 
 - 方向键移动光标；`Home` / `End` 行首 / 行尾；`Ctrl+Home` / `Ctrl+End` 文件首 / 尾；`PageUp` / `PageDown` 翻页。
-- `Shift` + 方向键 / `Home` / `End` / `PageUp` / `PageDown` 扩展选区；鼠标拖拽选择；点击行号区整行选择并拖动。
+- `Shift` + 方向键 / `Home` / `End` / `PageUp` / `PageDown` 扩展选区；鼠标拖拽选择；点击行号区整行选择并拖动；双击单词选中该单词（双击行号区选中整行），随后按住拖动可从选区起点扩展选择。
 - `Ctrl+A` 全选，`Ctrl+C` / `Ctrl+X` / `Ctrl+V` 复制 / 剪切 / 粘贴，`Ctrl+Z` / `Ctrl+Y` 撤销 / 重做。
 - `Tab` 插入两个空格；`Shift+Tab` 在仅有缩进的行首回退最多两个空格；`Enter` 自动保持缩进，行尾为 `{` 时额外缩进两个空格。
 - 鼠标滚轮垂直滚动；`Shift` + 滚轮水平滚动。

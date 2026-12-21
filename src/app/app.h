@@ -62,6 +62,7 @@ public:
     void OnMouseMove(float x, float y);
     void OnMouseLeave();
     void OnLButtonDown(float x, float y);
+    void OnLButtonDoubleClick(float x, float y);
     void OnLButtonUp(float x, float y);
     void OnMouseWheel(float x, float y, int delta, bool shift);
     void OnKeyDown(WPARAM key);

@@ -59,6 +59,15 @@ function Click-At([double]$lx, [double]$ly) {
   [UiAuto]::PostMessage($hwnd, 0x0202, [IntPtr]0, (MakeLParam $px $py)) | Out-Null
   Start-Sleep -Milliseconds 50
 }
+function Double-Click-At([double]$lx, [double]$ly) {
+  Click-At $lx $ly
+  Start-Sleep -Milliseconds 60
+  $px = [int][Math]::Round($lx * $scale); $py = [int][Math]::Round($ly * $scale)
+  [UiAuto]::PostMessage($hwnd, 0x0203, [IntPtr]1, (MakeLParam $px $py)) | Out-Null
+  Start-Sleep -Milliseconds 40
+  [UiAuto]::PostMessage($hwnd, 0x0202, [IntPtr]0, (MakeLParam $px $py)) | Out-Null
+  Start-Sleep -Milliseconds 80
+}
 function Mouse-Down([double]$lx, [double]$ly) {
   Move-To $lx $ly
   Start-Sleep -Milliseconds 30
@@ -145,6 +154,7 @@ foreach ($action in ($Actions -split ';')) {
   $arg = if ($idx -ge 0) { $a.Substring($idx + 1) } else { '' }
   switch ($cmd) {
     'click' { $p = $arg -split ','; Click-At ([double]$p[0]) ([double]$p[1]) }
+    'dblclick' { $p = $arg -split ','; Double-Click-At ([double]$p[0]) ([double]$p[1]) }
     'down'  { $p = $arg -split ','; Mouse-Down ([double]$p[0]) ([double]$p[1]) }
     'up'    { $p = $arg -split ','; Mouse-Up ([double]$p[0]) ([double]$p[1]) }
     'move'  { $p = $arg -split ','; Move-To ([double]$p[0]) ([double]$p[1]); Start-Sleep -Milliseconds 60 }

@@ -140,10 +140,71 @@ void TestWheelScrollSurvivesPerFrameSetBounds() {
     VSTEST_CHECK(editor.FirstVisibleLine() == 0);
 }
 
+void TestDoubleClickWordSelection() {
+    VSTEST_SECTION("Double click selects the word under the pointer or the gutter line");
+    CodeEditor editor;
+    editor.SetBounds(Gdiplus::RectF(0.0f, 0.0f, 400.0f, 200.0f));
+    editor.SetCharWidth(10.0f);
+    editor.SetFocused(true);
+    const float textX = 36.0f + 9.0f;  // gutter width + horizontal padding
+    const float lineY = 10.0f + 5.0f;  // top padding + half a line
+    auto clickChar = [&](int index) {
+        editor.MouseDoubleClick(textX + static_cast<float>(index) * 10.0f + 5.0f, lineY);
+    };
+
+    editor.SetText(L"let foo_bar = 42;");
+    clickChar(5);  // inside foo_bar
+    editor.CharInput(L'X');
+    VSTEST_CHECK(editor.Text() == L"let X = 42;");
+
+    editor.SetText(L"let foo_bar = 42;");
+    clickChar(14);  // inside the number 42
+    editor.CharInput(L'9');
+    VSTEST_CHECK(editor.Text() == L"let foo_bar = 9;");
+
+    editor.SetText(L"let foo_bar = 42;");
+    clickChar(12);  // on the '=' punctuation: selects only that character
+    editor.CharInput(L'!');
+    VSTEST_CHECK(editor.Text() == L"let foo_bar ! 42;");
+
+    // Non-ASCII word characters (CJK) are selected as one word.
+    editor.SetText(L"const 名称 = 1;");
+    editor.MouseDoubleClick(textX + 6.0f * 10.0f + 10.0f, lineY);
+    editor.CharInput(L'x');
+    VSTEST_CHECK(editor.Text() == L"const x = 1;");
+
+    // Clicking past the end of the line leaves no selection.
+    editor.SetText(L"short");
+    editor.MouseDoubleClick(textX + 200.0f, lineY);
+    editor.CharInput(L'!');
+    VSTEST_CHECK(editor.Text() == L"short!");
+
+    // Double-clicking the line-number gutter selects the whole line.
+    editor.SetText(L"first line\nsecond line");
+    editor.MouseDoubleClick(10.0f, lineY);
+    editor.CharInput(L'X');
+    VSTEST_CHECK(editor.Text() == L"X\nsecond line");
+
+    // Dragging after a double click extends the selection from the word start.
+    editor.SetText(L"foo bar");
+    clickChar(1);
+    editor.MouseMove(textX + 6.0f * 10.0f + 5.0f, lineY);
+    editor.CharInput(L'Y');
+    VSTEST_CHECK(editor.Text() == L"Y");
+
+    // Double-clicking outside the editor bounds is ignored (no selection; text
+    // is inserted at the unchanged caret position 0).
+    editor.SetText(L"outside");
+    editor.MouseDoubleClick(-5.0f, lineY);
+    editor.CharInput(L'!');
+    VSTEST_CHECK(editor.Text() == L"!outside");
+}
+
 }  // namespace
 
 VSTEST_SUITE("ui.code_editor", RunUiCodeEditorSuite) {
     TestTextChangedCallback();
     TestTabIndentNotifications();
     TestWheelScrollSurvivesPerFrameSetBounds();
+    TestDoubleClickWordSelection();
 }

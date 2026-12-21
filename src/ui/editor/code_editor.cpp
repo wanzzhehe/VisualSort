@@ -34,6 +34,12 @@ bool IsIdentPart(wchar_t ch) {
     return IsIdentStart(ch) || (ch >= L'0' && ch <= L'9');
 }
 
+// Word characters for double-click selection: identifiers, digits and
+// non-ASCII text (e.g. CJK comments).
+bool IsWordChar(wchar_t ch) {
+    return IsIdentPart(ch) || ch >= 0x80;
+}
+
 bool IsKeyword(const std::wstring& word) {
     static const wchar_t* kKeywords[] = {
         L"function", L"return", L"if", L"else", L"for", L"while", L"do", L"let", L"const",
@@ -262,6 +268,50 @@ void CodeEditor::MouseDown(float x, float y, bool shift) {
         if (!shift) anchor_ = p;
         caret_ = p;
     }
+    EnsureCaretVisible();
+}
+
+void CodeEditor::MouseDoubleClick(float x, float y) {
+    if (!bounds_.Contains(x, y)) return;
+    dragging_ = true;
+    const int codeLeft = static_cast<int>(bounds_.X + kGutterWidth);
+    if (x < static_cast<float>(codeLeft)) {
+        // Double-clicking the gutter selects the whole line.
+        gutterDrag_ = true;
+        const int line = LineAtY(y);
+        anchor_ = Pos{line, 0};
+        caret_ = Pos{line, static_cast<int>(lines_[static_cast<std::size_t>(line)].size())};
+        EnsureCaretVisible();
+        return;
+    }
+    gutterDrag_ = false;
+    const int line = LineAtY(y);
+    const std::wstring& text = lines_[static_cast<std::size_t>(line)];
+    const float textX = bounds_.X + kGutterWidth + kPadX - scrollX_;
+    int hit = -1;
+    float acc = 0.0f;
+    for (int i = 0; i < static_cast<int>(text.size()); ++i) {
+        const float w = CharCellWidth(text[static_cast<std::size_t>(i)]);
+        if (x - textX < acc + w) {
+            hit = i;
+            break;
+        }
+        acc += w;
+    }
+    if (hit < 0) {
+        // Clicked past the end of the line: just move the caret there.
+        anchor_ = caret_ = Pos{line, static_cast<int>(text.size())};
+        EnsureCaretVisible();
+        return;
+    }
+    int start = hit;
+    int end = hit + 1;
+    if (IsWordChar(text[static_cast<std::size_t>(hit)])) {
+        while (start > 0 && IsWordChar(text[static_cast<std::size_t>(start - 1)])) --start;
+        while (end < static_cast<int>(text.size()) && IsWordChar(text[static_cast<std::size_t>(end)])) ++end;
+    }
+    anchor_ = Pos{line, start};
+    caret_ = Pos{line, end};
     EnsureCaretVisible();
 }
 

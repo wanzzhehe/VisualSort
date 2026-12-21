@@ -4,6 +4,13 @@
 
 ## 开发记录
 
+### 编辑器双击选词
+- 主窗口过程新增 `WM_LBUTTONDBLCLK` 转发 `App::OnLButtonDoubleClick`：仅当双击位于当前 JS 标签页的编辑器矩形内时生效（调试弹窗 / 下拉弹层打开时忽略），进入编辑器焦点并调用 `CodeEditor::MouseDoubleClick`。
+- `CodeEditor::MouseDoubleClick`：点击代码区时按实际字符宽度定位被点击字符，标识符 / 数字 / 非 ASCII 文本（如中文注释）按连续单词字符扩展到词边界后选中；标点等非单词字符只选中该字符；点击行尾之后仅移动光标；双击行号区选中整行。选区以单词起点为锚点并进入拖拽状态，按住继续移动可从单词起点扩展选择。
+- 动画播放 / 校验期间双击同样走 `scriptRedrawPending_` 的脚本面板部分重绘路径，不触发整窗重绘。
+- `tools/ui_auto.ps1` 新增 `dblclick` 动作；`ui.code_editor` 新增双击测试（单词 / 数字 / 标点 / 中文单词 / 行尾之外 / 行号区整行 / 双击后拖动扩展 / 越界忽略）。
+- README 代码编辑器快捷键小节补充双击选词说明。
+
 ### 修复播放期间编辑器拖选导致动画卡顿
 - 原因：`App::OnMouseMove` 在编辑器拖选分支中每次都置 `fullRedrawPending_ = true` 并 `Redraw()`；播放 / 校验动画运行期间每次鼠标移动都会触发一次整窗重绘（背景、顶栏、图表、侧栏全部重绘，约 14–20 ms），与动画帧竞争导致掉帧卡顿。
 - 修复：动画运行期间（`smoothPlayback`）拖选只更新编辑器选区并置新增的 `scriptRedrawPending_` 标记，不再每次移动整窗重绘；`PumpAnimation` 按常规约 15 ms 帧节奏为该标记调度一次重绘，`App::Render` 的快速播放帧路径在保留后备缓冲上只额外重绘 `ScriptPanel`（并清除标记），其余静态区域保持上一帧像素。非动画状态仍走原有整窗重绘；整窗重绘、鼠标释放后的下一次全量帧会清除该标记。
@@ -253,5 +260,5 @@ ctest --test-dir build --output-on-failure
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
 | `ui.button_widget` | `tests/ui/test_button_widget.cpp` | 53 | `ButtonWidget` 按下 / 释放 / 点击回调协议、`Click()` 程序化激活、禁用与隐藏拦截、`OnHover` 进入 / 离开与弹出层抑制、`UiComponent::HitButton` 注册顺序与隐藏回退、`PlaybackPanel` 按钮回调与禁用联动 |
 | `ui.dropdown_widget` | `tests/ui/test_dropdown_widget.cpp` | 60 | `DropdownWidget` 自带项表 / 选中项 / 显示覆盖、弹层几何与底部上翻、条目命中与边距、悬停高亮变化检测、鼠标点击与键盘 Up / Down / Enter / Space / Esc 选择、无效 / 关外操作与触发按钮回调 |
-| `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 50 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调；滚轮滚动在每帧 `SetBounds` 下保持位置、上下滚动与夹取、尺寸变化重新夹取 |
-| **合计** |  | **2671** | 9 个套件全部通过（`PASS VisualSort tests: 2671 / 2671 checks passed in 9 suites`） |
+| `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 58 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调；滚轮滚动在每帧 `SetBounds` 下保持位置、上下滚动与夹取、尺寸变化重新夹取；双击选词 / 标点 / 中文单词 / 行号整行 / 双击后拖动扩展 / 行尾与越界行为 |
+| **合计** |  | **2679** | 9 个套件全部通过（`PASS VisualSort tests: 2679 / 2679 checks passed in 9 suites`） |

@@ -361,6 +361,27 @@ void App::OnLButtonDown(float x, float y) {
     Redraw();
 }
 
+void App::OnLButtonDoubleClick(float x, float y) {
+    const bool smoothPlayback = IsAnimationRunning();
+    if (!smoothPlayback) fullRedrawPending_ = true;
+    mouseX_ = x;
+    mouseY_ = y;
+    mouseInside_ = true;
+    if (debugPopupVisible_ && layout_.debugPopup.Contains(x, y)) return;
+    if (openDropdown_) return;
+    if (!IsJsTabActive() || !layout_.editor.Contains(x, y)) return;
+    FocusEditor();
+    ActiveEditor().MouseDoubleClick(x, y);
+    SetCapture(hwnd_);
+    if (smoothPlayback) {
+        // Same cheap repaint path as selection dragging during playback.
+        scriptRedrawPending_ = true;
+    } else {
+        fullRedrawPending_ = true;
+    }
+    Redraw();
+}
+
 void App::OnLButtonUp(float x, float y) {
     const bool smoothPlayback = IsAnimationRunning();
     fullRedrawPending_ = true;

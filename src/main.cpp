@@ -220,6 +220,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             if (gApp) gApp->OnLButtonDown(LogicalMouseX(lParam), LogicalMouseY(lParam));
             return 0;
 
+        case WM_LBUTTONDBLCLK:
+            if (gApp) gApp->OnLButtonDoubleClick(LogicalMouseX(lParam), LogicalMouseY(lParam));
+            return 0;
+
         case WM_LBUTTONUP:
             if (gApp) gApp->OnLButtonUp(LogicalMouseX(lParam), LogicalMouseY(lParam));
             return 0;
