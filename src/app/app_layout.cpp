@@ -267,6 +267,20 @@ ui::ButtonWidget* App::HitButton(float x, float y) const {
     return scriptPanel_.HitButton(x, y);
 }
 
+bool App::IsTitleBarClientArea(float x, float y) const {
+    if (headerPanel_.HitButton(x, y) != nullptr) return true;
+    if (audio_.Available() && volume_.PopupOpen()) {
+        // The open volume popup and the corridor between it and the sound
+        // toggle must stay client-side even though they overlap the draggable
+        // title bar strip (otherwise moving onto the popup hits HTCAPTION and
+        // raises WM_MOUSELEAVE, closing the popover).
+        const RectF& popup = layout_.volumePopup;
+        const RectF& button = layout_.btnSound;
+        return x >= popup.X && x <= popup.GetRight() && y >= button.Y && y <= popup.GetBottom();
+    }
+    return false;
+}
+
 HCURSOR App::CursorAt(float x, float y) const {
     if (openDropdown_) {
         return LoadCursorW(nullptr, openDropdown_->ItemAt(x, y) >= 0 ? IDC_HAND : IDC_ARROW);

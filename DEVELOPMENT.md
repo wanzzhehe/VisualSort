@@ -4,6 +4,11 @@
 
 ## 开发记录
 
+### 修复音量条滑出即消失无法拖动
+- 原因：标题栏合并后 `kTitleBarHeight = 64` 覆盖整个顶栏行；音效开关与下方音量浮层之间的连接区域及浮层顶部（逻辑 y < 64）在 `WM_NCHITTEST` 中只有 `HeaderPanel` 的按钮（最小化 / 最大化 / 关闭 / 音效）返回 `HTCLIENT`，其余返回 `HTCAPTION`。鼠标离开音效开关移向音量浮层时进入 `HTCAPTION` 区域，客户区鼠标跟踪结束并触发 `WM_MOUSELEAVE`，`OnMouseLeave` 立即关闭浮层，导致无法移到音量条上拖动。
+- 修复：新增 `App::IsTitleBarClientArea`：除顶栏按钮外，当音量浮层处于展开状态且指针位于音效开关纵向范围至浮层底部、浮层横向范围（包含开关与浮层之间的连接走廊和浮层主体）时也返回 `HTCLIENT`；`WM_NCHITTEST` 改用该判定。窗口其他区域（顶栏空白等）仍返回 `HTCAPTION`。
+- 验证：DPI 感知探测 `WM_NCHITTEST`：浮层关闭时顶栏空白与开关下方间隙返回 `HTCAPTION (2)`；通过音效开关打开浮层后，音效开关、间隙、浮层顶部与浮层主体均返回 `HTCLIENT (1)`，顶栏空白仍为 `HTCAPTION`。屏幕截图确认点击音效后音量浮层正常显示，滑杆拖动逻辑可用；构建无警告，测试全部通过。
+
 ### 窗口圆角（DWM 圆角过渡）
 - 无边框窗口（`WM_NCCALCSIZE` 返回 0）在 Windows 11 上通过 `DwmSetWindowAttribute` 设置 `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`，由 DWM 对四角进行抗锯齿圆角裁剪并保留窗口阴影；同时开启 `DWMWA_USE_IMMERSIVE_DARK_MODE` 并将 `DWMWA_BORDER_COLOR` 设为与 `pal::HeaderLine` 一致的深色，避免浅色描边。
 - 旧系统不支持圆角属性时回退为按 DPI 计算的 `CreateRoundRectRgn` 窗口区域，并在 `WM_SIZE`（含最大化 / 还原 / 最小化）时同步更新或清除区域；DWM 可用时不创建区域。相关 API 通过 `dwmapi.dll` 动态解析，不增加链接依赖。

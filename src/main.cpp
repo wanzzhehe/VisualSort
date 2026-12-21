@@ -232,7 +232,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             const float lx = static_cast<float>(pt.x) / scale;
             const float ly = static_cast<float>(pt.y) / scale;
             if (ly >= 0.0f && ly < vs::ui::kTitleBarHeight) {
-                return gApp->IsHeaderControl(lx, ly) ? HTCLIENT : HTCAPTION;
+                return gApp->IsTitleBarClientArea(lx, ly) ? HTCLIENT : HTCAPTION;
             }
             return HTCLIENT;
         }

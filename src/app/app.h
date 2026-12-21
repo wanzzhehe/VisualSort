@@ -56,9 +56,11 @@ public:
 
     HWND Window() const { return hwnd_; }
     float DpiScale() const { return dpiScale_; }
-    // True while the pointer is over an interactive control of the header /
-    // custom title bar row (caption buttons or sound toggle).
-    bool IsHeaderControl(float x, float y) const { return headerPanel_.HitButton(x, y) != nullptr; }
+    // True while the pointer is inside an interactive part of the custom title
+    // bar row: header controls (caption buttons, sound toggle) or an open volume
+    // popover (button, connector corridor and popup body) so hover and slider
+    // dragging keep receiving client mouse input.
+    bool IsTitleBarClientArea(float x, float y) const;
 
     void OnResize(int physicalWidth, int physicalHeight, float dpiScale);
     void Render(Gdiplus::Graphics& g);
