@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -12,10 +13,19 @@ namespace vs::ui {
 // undo/redo, auto-indent, wheel scrolling and lightweight JS syntax colouring.
 class CodeEditor : public UiComponent {
 public:
+    using ChangeCallback = std::function<void()>;
+
     CodeEditor();
 
+    // Programmatic replacement (preset, import, external reload): resets undo
+    // history and caret, and does NOT raise OnTextChanged.
     void SetText(const std::wstring& text);
     std::wstring Text() const;
+
+    // Raised whenever a user edit (typing, paste/cut, backspace/delete, undo /
+    // redo, auto-indent) changed the text. The owner no longer has to diff
+    // Text() before / after forwarding input.
+    void SetOnTextChanged(ChangeCallback callback) { onTextChanged_ = std::move(callback); }
 
     void SetBounds(const Gdiplus::RectF& bounds) override;
 
@@ -102,6 +112,7 @@ private:
     std::vector<Token> TokenizeLine(const std::wstring& line, bool& inBlockComment) const;
     std::vector<unsigned char> ComputeBlockCommentStates(int upToLine) const;
     void RenderInternal(Gdiplus::Graphics& g, const Fonts& fonts, bool caretVisible) const;
+    void NotifyTextChanged();
 
     std::vector<std::wstring> lines_;
     Pos caret_;
@@ -117,6 +128,7 @@ private:
     bool focused_ = false;
     bool dragging_ = false;
     bool gutterDrag_ = false;
+    ChangeCallback onTextChanged_;
 };
 
 }  // namespace vs::ui

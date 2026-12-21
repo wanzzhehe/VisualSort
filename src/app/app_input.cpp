@@ -35,12 +35,12 @@ void App::FocusEditor() {
 
 void App::UnfocusEditor() {
     bool wasFocused = false;
-    if (sortEditor_.Focused()) {
-        sortEditor_.SetFocused(false);
+    if (SortEditor().Focused()) {
+        SortEditor().SetFocused(false);
         wasFocused = true;
     }
-    if (genEditor_.Focused()) {
-        genEditor_.SetFocused(false);
+    if (GeneratorEditor().Focused()) {
+        GeneratorEditor().SetFocused(false);
         wasFocused = true;
     }
     if (wasFocused) StopBlinkTimer();
@@ -55,7 +55,7 @@ void App::NotifySortScriptEdited() {
     sortScriptDisplayName_.clear();
     // Editing the sorting script invalidates any prepared steps or previous error
     // without interrupting an in-flight animation.
-    sortEditor_.ClearErrorLine();
+    SortEditor().ClearErrorLine();
     fileIoError_.clear();
     MarkAlgorithmChanged();
     StartBlinkTimer();
@@ -98,7 +98,7 @@ void App::ClearPressedButton() {
 void App::OnKillFocus() {
     fullRedrawPending_ = true;
     if (fieldEditor_.IsEditing()) CommitFieldEdit();
-    if (openDropdown_ != DropdownId::None) ClosePopup();
+    if (openDropdown_) ClosePopup();
     if (blinkTimerOn_) {
         KillTimer(hwnd_, kTimerBlink);
         blinkTimerOn_ = false;
@@ -115,12 +115,12 @@ void App::OnKillFocus() {
         ReleaseCapture();
     }
     bool wasDragging = false;
-    if (sortEditor_.IsDragging()) {
-        sortEditor_.MouseUp();
+    if (SortEditor().IsDragging()) {
+        SortEditor().MouseUp();
         wasDragging = true;
     }
-    if (genEditor_.IsDragging()) {
-        genEditor_.MouseUp();
+    if (GeneratorEditor().IsDragging()) {
+        GeneratorEditor().MouseUp();
         wasDragging = true;
     }
     if (wasDragging) ReleaseCapture();
@@ -171,14 +171,11 @@ void App::OnMouseMove(float x, float y) {
     mouseY_ = y;
     mouseInside_ = true;
 
-    if (openDropdown_ != DropdownId::None) {
+    if (openDropdown_) {
         fullRedrawPending_ = true;
         volume_.SetPopupOpen(false);
-        const int hover = PopupItemAt(x, y);
-        if (hover != popupHover_) {
-            popupHover_ = hover;
-            Redraw();
-        }
+        // The open list tracks the highlighted item itself; repaint on change.
+        if (openDropdown_->UpdatePopupHover(x, y)) Redraw();
         return;
     }
 
@@ -274,16 +271,13 @@ void App::OnLButtonDown(float x, float y) {
         return;
     }
 
-    if (openDropdown_ != DropdownId::None) {
-        const DropdownId id = openDropdown_;
-        const int index = PopupItemAt(x, y);
-        openDropdown_ = DropdownId::None;
-        popupHover_ = -1;
-        if (index >= 0) {
-            ApplyDropdown(id, index);
-        } else {
-            Redraw();
-        }
+    if (openDropdown_) {
+        // Any click while a list is open is consumed by it: the clicked item
+        // (if any) is committed and the list closes, matching a modal popup.
+        ui::DropdownWidget* dropdown = openDropdown_;
+        openDropdown_ = nullptr;
+        dropdown->Pick(dropdown->ItemAt(x, y));
+        Redraw();
         return;
     }
 
@@ -419,7 +413,7 @@ void App::OnMouseWheel(float x, float y, int delta, bool shift) {
         Redraw();
         return;
     }
-    if (openDropdown_ != DropdownId::None) {
+    if (openDropdown_) {
         fullRedrawPending_ = true;
         return;
     }
@@ -449,23 +443,11 @@ void App::OnKeyDown(WPARAM key) {
     const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
 
-    if (openDropdown_ != DropdownId::None) {
-        const int count = DropdownCount(openDropdown_);
-        if (key == VK_ESCAPE) {
-            ClosePopup();
-        } else if (key == VK_UP) {
-            popupHover_ = (popupHover_ <= 0 ? count - 1 : popupHover_ - 1);
-            Redraw();
-        } else if (key == VK_DOWN) {
-            popupHover_ = (popupHover_ + 1) % std::max(1, count);
-            Redraw();
-        } else if (key == VK_RETURN || key == VK_SPACE) {
-            const DropdownId id = openDropdown_;
-            const int index = popupHover_;
-            openDropdown_ = DropdownId::None;
-            popupHover_ = -1;
-            if (index >= 0 && index < count) ApplyDropdown(id, index);
-        }
+    if (openDropdown_) {
+        // The open list handles navigation / confirmation / cancel itself.
+        openDropdown_->HandleKeyDown(key);
+        if (!openDropdown_->IsOpen()) openDropdown_ = nullptr;
+        Redraw();
         return;
     }
 
@@ -490,18 +472,11 @@ void App::OnKeyDown(WPARAM key) {
             return;
         }
         CodeEditor& editor = ActiveEditor();
-        const std::wstring before = editor.Text();
         if (editor.KeyDown(key, ctrl, shift)) {
-            if (editor.Text() != before) {
-                if (activeTab_ == SideTab::JsGenerator) {
-                    NotifyGeneratorScriptEdited();
-                } else {
-                    NotifySortScriptEdited();
-                }
-            } else {
-                StartBlinkTimer();
-                Redraw();
-            }
+            // Text changes are reported by the editor's own OnTextChanged
+            // callback; blinking/repaint applies to every handled key.
+            StartBlinkTimer();
+            Redraw();
         }
         return;
     }
@@ -539,19 +514,11 @@ void App::OnChar(wchar_t ch) {
     }
     if (IsJsTabActive() && ActiveEditor().Focused()) {
         if (GetKeyState(VK_CONTROL) & 0x8000) return;
-        CodeEditor& editor = ActiveEditor();
-        const std::wstring before = editor.Text();
-        editor.CharInput(ch);
-        if (editor.Text() != before) {
-            if (activeTab_ == SideTab::JsGenerator) {
-                NotifyGeneratorScriptEdited();
-            } else {
-                NotifySortScriptEdited();
-            }
-        } else {
-            StartBlinkTimer();
-            Redraw();
-        }
+        // OnTextChanged (raised inside CharInput when the text changed) drives
+        // the script-edited notification.
+        ActiveEditor().CharInput(ch);
+        StartBlinkTimer();
+        Redraw();
     }
 }
 

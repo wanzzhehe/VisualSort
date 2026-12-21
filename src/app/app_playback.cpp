@@ -114,7 +114,7 @@ bool App::PrepareSteps() {
         result = RunBuiltin(static_cast<BuiltinAlgorithm>(builtinAlgo_), initialData_, rangeL_, rangeR_,
                             kDefaultMaxSteps);
     } else {
-        result = RunJavaScriptSort(WideToUtf8(sortEditor_.Text()), initialData_, rangeL_, rangeR_,
+        result = RunJavaScriptSort(WideToUtf8(SortEditor().Text()), initialData_, rangeL_, rangeR_,
                                    static_cast<std::size_t>(scriptMaxSteps_), scriptTimeoutMs_,
                                    debugPauseEnabled_);
     }
@@ -142,7 +142,7 @@ bool App::PrepareSteps() {
         verifyWrongMarks_.clear();
         statusDetail_ = L"执行失败";
         if (algoMode_ == AlgoMode::JavaScript) {
-            sortEditor_.SetErrorLine(ParseErrorLineFromMessage(result.error));
+            SortEditor().SetErrorLine(ParseErrorLineFromMessage(result.error));
         }
         return false;
     }
@@ -150,7 +150,7 @@ bool App::PrepareSteps() {
     steps_ = std::move(result.steps);
     stepsReady_ = true;
     errorMessage_.clear();
-    sortEditor_.ClearErrorLine();
+    SortEditor().ClearErrorLine();
     return true;
 }
 
@@ -514,7 +514,7 @@ void App::HandleSkipToEnd() {
 }
 
 void App::HandleReset() {
-    if (!IsGeneratorErrorActive()) sortEditor_.ClearErrorLine();
+    if (!IsGeneratorErrorActive()) SortEditor().ClearErrorLine();
     RewindPlayback(false);
     Redraw();
 }

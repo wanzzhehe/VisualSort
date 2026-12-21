@@ -13,8 +13,6 @@ class AppLayout {
 public:
     void Compute(float logicalW, float logicalH, ui::SideTab activeTab, VolumeControl& volume);
 
-    Gdiplus::RectF DropdownTrigger(ui::DropdownId id) const;
-    Gdiplus::RectF PopupRect(ui::DropdownId id, int itemCount, float logicalH) const;
     bool HitSizeSlider(float x, float y) const;
     bool HitSpeedSlider(float x, float y) const;
 

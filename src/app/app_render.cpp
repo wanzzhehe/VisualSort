@@ -102,9 +102,11 @@ void App::Render(Graphics& g) {
         c.rangeR = rangeR_;
         c.valueMin = cfg_.valueMin;
         c.valueMax = cfg_.valueMax;
-        c.algorithmText = algoMode_ == AlgoMode::JavaScript ? DropdownDisplayText(DropdownId::SortPreset)
-                                                            : DropdownDisplayText(DropdownId::Algorithm);
-        c.distributionText = DropdownDisplayText(DropdownId::Distribution);
+        c.algorithmText = algoMode_ == AlgoMode::JavaScript
+                              ? SortScriptLabel()
+                              : GetAlgoInfo(static_cast<BuiltinAlgorithm>(
+                                                std::clamp(builtinAlgo_, 0, kBuiltinCount - 1))).name;
+        c.distributionText = DistributionName(cfg_.distribution);
         c.state = state_;
         c.finalSorted = finalSorted_;
         c.verifying = verifying_;
@@ -195,7 +197,7 @@ void App::Render(Graphics& g) {
         d.valueMax = cfg_.valueMax;
         d.rangeL = rangeL_;
         d.rangeR = rangeR_;
-        d.distributionText = DistributionName(cfg_.distribution);
+        d.distributionIndex = static_cast<int>(cfg_.distribution);
         d.sizeSliderActive = sliderDrag_ == SliderDrag::Size;
         d.editingField = fieldEditor_.EditingField();
         d.editBuffer = fieldEditor_.IsEditing() ? fieldEditor_.Buffer() : std::wstring();
@@ -205,12 +207,11 @@ void App::Render(Graphics& g) {
     {
         ui::ScriptModel& s = model.script;
         s.activeTab = activeTab_;
-        s.openDropdown = openDropdown_;
-        s.sortEditor = &sortEditor_;
-        s.genEditor = &genEditor_;
-        s.algorithmText = DropdownDisplayText(DropdownId::Algorithm);
-        s.sortPresetText = DropdownDisplayText(DropdownId::SortPreset);
-        s.genPresetText = DropdownDisplayText(DropdownId::GeneratorPreset);
+        s.algorithmIndex = builtinAlgo_;
+        s.sortPresetIndex = jsPreset_;
+        s.sortPresetCustomText = jsPreset_ < 0 ? SortScriptLabel() : std::wstring();
+        s.genPresetIndex = genPreset_;
+        s.genPresetCustomText = genPreset_ < 0 ? GeneratorScriptLabel() : std::wstring();
         s.builtinAlgo = builtinAlgo_;
         s.sortErrorActive = (state_ == PlayState::Error && !errorMessage_.empty());
         s.sortError = errorMessage_;
@@ -223,7 +224,7 @@ void App::Render(Graphics& g) {
         s.debugPauseEnabled = debugPauseEnabled_;
     }
 
-    model.volume.visible = volume_.PopupOpen() && openDropdown_ == DropdownId::None && audio_.Available();
+    model.volume.visible = volume_.PopupOpen() && !openDropdown_ && audio_.Available();
     model.volume.volume = audio_.Volume();
     model.volume.dragging = volume_.Dragging();
 
@@ -232,25 +233,11 @@ void App::Render(Graphics& g) {
     model.debug.scrollLines = debugScrollLines_;
     model.debug.followTail = debugFollowTail_;
 
-    std::vector<std::wstring> popupItems;
-    if (openDropdown_ != DropdownId::None) {
-        const int count = DropdownCount(openDropdown_);
-        popupItems.reserve(static_cast<std::size_t>(count));
-        for (int i = 0; i < count; ++i) popupItems.emplace_back(DropdownItem(openDropdown_, i));
-        ui::PopupModel& p = model.popup;
-        p.visible = true;
-        p.items = &popupItems;
-        p.selected = DropdownSelected(openDropdown_);
-        p.hover = popupHover_;
-        p.trigger = DropdownTriggerRect(openDropdown_);
-        p.box = PopupRect(openDropdown_);
-    }
-
     // Hover tooltip is shown only while no animation (playback / verification)
     // is running: values/highlights change every frame and hiding it keeps the
     // retained-backbuffer fast animation path available regardless of pointer position.
     if (mouseInside_ && state_ != PlayState::Playing && !verifying_ && chartHover_ >= 0 &&
-        openDropdown_ == DropdownId::None && chartHover_ < static_cast<int>(currentData_.size())) {
+        !openDropdown_ && chartHover_ < static_cast<int>(currentData_.size())) {
         const int idx = chartHover_;
         std::wstring text = L"a[" + std::to_wstring(idx) + L"] = " +
                             std::to_wstring(currentData_[static_cast<std::size_t>(idx)]);
@@ -271,7 +258,7 @@ void App::Render(Graphics& g) {
         mouseX_,
         mouseY_,
         mouseInside_,
-        openDropdown_ != DropdownId::None,
+        openDropdown_ != nullptr,
         IsJsTabActive() ? static_cast<const void*>(&ActiveEditor()) : nullptr,
         caretBlinkVisible_,
         logicalW_,
@@ -293,9 +280,9 @@ void App::Render(Graphics& g) {
     animationFramePending_ = false;
     const bool fastPlaybackFrame =
         IsAnimationRunning() && !fullRedrawPending_ &&
-        openDropdown_ == DropdownId::None &&
+        !openDropdown_ &&
         (!fieldEditor_.IsEditing() || fieldEditor_.EditingField() == FieldSpeed) && !liveResizing_ &&
-        !model.tooltip.visible && !model.popup.visible;
+        !model.tooltip.visible;
 
     if (fastPlaybackFrame) {
         // A hover transition of the volume popover only needs the tiny overlay
@@ -349,7 +336,9 @@ void App::Render(Graphics& g) {
     // later playback frames can update/restore it without a full redraw.
     volume_.InvalidateOverlay();
     volume_.UpdateOverlay(g, ctx);
-    if (model.popup.visible) popupMenu_.Render(ctx);
+    // Open dropdown lists belong to their DropdownWidget; drawn in the overlay
+    // pass above every panel so they are never clipped by a panel boundary.
+    if (openDropdown_) openDropdown_->RenderPopup(ctx);
     if (debugPopupVisible_) {
         debugPopup_.SetBounds(layout.debugPopup);
         debugPopup_.Update(ctx);

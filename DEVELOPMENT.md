@@ -4,6 +4,14 @@
 
 ## 开发记录
 
+### 下拉框与编辑器组件化（自持列表 / 逻辑与变更回调）
+- `DropdownWidget` 自带完整下拉逻辑：内部持有 `items_`、`selectedIndex_`、`displayText_`（自定义 / 外部脚本时的显示覆盖）、`open_` 与 `hoveredItem_`，以及静态项表填充（`SetItems`）、选中同步（`SetSelectedIndex`）、视图高度（`SetViewHeight`）和 `OnSelect(int)` 回调；弹层几何（`PopupRect` 依据触发器矩形的下方 5px 放置、超出视图底部时自动上翻并夹取）、条目命中（`ItemAt`）、悬停高亮（`UpdatePopupHover` 返回是否变化）、键盘导航（Up / Down 循环、Enter / Space 提交、Esc 关闭，`HandleKeyDown`）、点击提交（`Pick` 关闭后设置选中并触发 `OnSelect`）以及弹层列表绘制（`RenderPopup`，原 `PopupMenu` 浮层绘制全部移入控件）均由控件自己完成。
+- 删除 `PopupMenu` 浮层、`PopupModel` / `UiModel::popup`、`DropdownId` 枚举、`App::PopupRect / PopupItemAt / DropdownCount / DropdownSelected / DropdownItem / DropdownDisplayText / DropdownTriggerRect / ApplyDropdown`、`AppLayout::PopupRect / DropdownTrigger`、`ActionRegistry<DropdownId, int>` 与 `action_registry.h`。`App::openDropdown_` 改为 `ui::DropdownWidget*`：只负责“同时只有一个列表展开”的协调、把鼠标 / 键盘 / 滚轮事件转发给打开的下拉框、在 `App::Render` 末尾调用 `openDropdown_->RenderPopup(ctx)` 叠加绘制；`App::BindWidgetCallbacks()` 填充四个下拉框的静态项表并绑定 `OnSelect` 与触发按钮回调。
+- 视图模型只携带数据：`DataModel::distributionIndex`、`ScriptModel::algorithmIndex / sortPresetIndex / sortPresetCustomText / genPresetIndex / genPresetCustomText`；移除 `ScriptModel` 中的编辑器指针、下拉文本与 `openDropdown`，取消 / 应用切换由下拉控件自己的选中状态驱动。
+- `CodeEditor` 新增 `OnTextChanged` 回调：所有用户编辑入口（`InsertText` / 自动缩进 / `Backspace` / `DeleteForward` / `CutSelection` / `Undo` / `Redo` / 缩进与反缩进）在文本实际变化后触发回调；程序化 `SetText`（切换预设、导入、外部同步）保持静默。`App` 不再在按键 / 字符输入前后比较 `Text()`，由回调直接调用 `NotifySortScriptEdited` / `NotifyGeneratorScriptEdited`。
+- 两个 `CodeEditor` 实例从 `App` 移入 `ScriptPanel`（`SortEditor()` / `GeneratorEditor()` 访问器），由面板在 `Update()` 中设置几何并根据 `Graphics` 首次测量等宽字符宽度；`App` 通过 `SortEditor()` / `GeneratorEditor()` / `ActiveEditor()` 访问，`ScriptModel` 不再暴露编辑器指针。
+- 新增 `ui.dropdown_widget`（60 项）与 `ui.code_editor`（40 项）测试套件，覆盖下拉框项表 / 显示覆盖 / 弹层几何与上翻 / 条带命中 / 悬停变化 / 鼠标与键盘选择 / 关闭规则，以及编辑器文本变化回调、光标移动与无变化操作不触发、撤销重做与 Tab 缩进通知。
+
 ### 按钮组件回调化与移除 ButtonId 分派
 - `ButtonWidget` 从“每帧临时创建、只负责绘制”的绘制助手改为长期存在的交互组件：内部持有事件回调 `OnClick` / `OnPress` / `OnRelease` / `OnHover`（`SetOnClick` / `SetOnPress` / `SetOnRelease` / `SetOnHover`），自行维护 `pressed_` / `hovered_` / `enabled_` / `visible_` / 标签 / 图标 / 主次样式状态，并由 `Press()` → `Release(inside)` → `Click()` 驱动激活：`Press()` 触发 `OnPress`（禁用或隐藏时拒绝按下），`Release(inside)` 触发 `OnRelease` 并在指针仍在按钮内时触发 `OnClick`，`Click()` 供键盘快捷键等程序化激活复用同一 `OnClick`；`OnHover` 在 `TrackHover(ctx)` / `SetHovered()` 检测到进入 / 离开变化时触发。
 - 删除 `ButtonId` 枚举、`ActionRegistry<ButtonId>`、`App::ActivateButton` 与 `AppLayout::HitButton` 的 id 命中测试；`app_commands.cpp` 的 `BindWidgetCallbacks()` 在启动时直接为每个按钮绑定回调。`App::pressedButton_` 改为 `ui::ButtonWidget*`，鼠标按下记录被按下的组件指针，抬起时调用其 `Release(HitButton(x,y) == pressed)`；键盘空格 / S / F / R 直接调用对应按钮的 `Click()`，与鼠标点击走同一条回调路径。下拉选择仍由 `ActionRegistry<DropdownId, int>` 注册。
@@ -118,8 +126,7 @@ VisualSort/
 │  │  ├─ app_layout.h/.cpp        组合式布局控制器 AppLayout：控件矩形、弹层几何与滑块命中几何
 │  │  ├─ field_editor.h/.cpp      组合式数值输入控制器 FieldEditor：字段文本、编辑缓冲与输入解析
 │  │  ├─ app_actions.cpp          数据生成、字段提交、脚本文件读写等动作实现
-│  │  ├─ app_commands.cpp         控件回调绑定（BindWidgetCallbacks）与下拉项注册
-│  │  ├─ action_registry.h        Action 基类、CallbackAction 与通用 ActionRegistry
+│  │  ├─ app_commands.cpp         控件回调绑定（BindWidgetCallbacks）、下拉项表填充与选择处理
 │  │  ├─ volume_control.h/.cpp    组合式音量控制器：浮层开关 / 拖拽 / 滚轮 / 小区域覆盖层缓存
 │  │  ├─ app_playback.cpp         步骤准备、动画推进与播放控制
 │  │  ├─ app_input.cpp            鼠标 / 键盘 / 焦点 / 定时器输入处理
@@ -136,7 +143,7 @@ VisualSort/
 │     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、numeric_ranges、theme、gdi_utils
 │     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
 │     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
-│     ├─ overlays/                浮层：PopupMenu、Tooltip、VolumePopup
+│     ├─ overlays/                浮层：DebugPopup、Tooltip、VolumePopup
 │     ├─ editor/                  CodeEditor（继承 UiComponent）
 │     └─ CMakeLists.txt
 ├─ third_party/quickjs/           QuickJS-ng 0.10.1（MIT）
@@ -166,13 +173,12 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
 │  ├─ ChartPanel            柱状图、图例、操作条、刻度
 │  ├─ PlaybackPanel         播放按钮、步数、速度滑块/输入框、进度线
 │  ├─ DataPanel             规模滑块/输入框、分布下拉、数值/范围字段
-│  ├─ ScriptPanel           内置算法档案 / JS 排序 / JS 生成器三个标签页
+│  ├─ ScriptPanel           内置算法档案 / JS 排序 / JS 生成器三个标签页（持有两个 CodeEditor 与全部控件）
 │  └─ StatCardWidget        单张统计卡片（由 StatsPanel 复用 4 次）
 ├─ BackgroundPanel          背景渐变与辉光（DIB 缓存 + BitBlt）
 ├─ HeaderPanel              标题、状态徽标、音效开关
 ├─ StatsPanel               4 张统计卡片的组合
-├─ CodeEditor               自绘代码编辑器（选区、撤销重做、语法着色、输入法字符）
-├─ PopupMenu                下拉弹出列表浮层
+├─ CodeEditor               自绘代码编辑器（选区、撤销重做、语法着色、输入法字符、OnTextChanged 回调）
 ├─ Tooltip                 柱状图悬停提示浮层
 ├─ VolumePopup              悬停音效按钮时弹出的音量条浮层
 └─ Widgets（可复用控件）
@@ -180,7 +186,7 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
    ├─ ChipWidget            可选芯片（Style::Tab 标签 / Style::Segment 分段切换）
    ├─ SwitchChipWidget      带开关轨道的切换胶囊（Debug.Pause 开关）
    ├─ SoundToggleWidget     顶栏音效开关胶囊
-   ├─ DropdownWidget        下拉触发框（继承 ButtonWidget，内部持有标签与展开状态）
+   ├─ DropdownWidget        下拉框（继承 ButtonWidget）：自持项表 / 选中项 / 弹层状态、命中、悬停、键盘导航与 OnSelect 回调
    ├─ SliderWidget          滑轨、渐变进度、滑块手柄
    ├─ NumFieldWidget        可编辑数字框
    └─ StatCardWidget（见上）
@@ -188,8 +194,8 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
 
 - `ui/core/` 只包含基础抽象与数据（`UiComponent`、`Panel`、`UiRenderContext`、`UiLayout`、`UiModel`、`ui_types`、`theme`、`gdi_utils`），不依赖 App 或排序实现。
 - 每个面板 / 浮层 / 控件在独立文件中实现，功能模块一目了然；`app/app_render.cpp` 仅剩视图模型组装与组件调用，`app.cpp` 原单体控制器已按布局 / 动作 / 播放 / 输入拆分为多个实现文件。
-- 按钮类控件由组件自身持有回调与交互状态：面板持有常驻控件成员并在 `Update(ctx)`（非 const，渲染前调用）中同步几何、可见性、选中 / 展开状态与标签；鼠标命中由 `UiComponent::HitButton` 按注册顺序返回控件指针，`App` 只负责按下 / 释放转发与设置捕获，不再维护 `ButtonId` 或按钮 id → 动作表。下拉选择项仍使用 `Action<Args...>` + `CallbackAction` + `ActionRegistry<DropdownId, int>`，`app_commands.cpp` 在启动时绑定控件回调并注册下拉项。数值范围规则（数值上下限、L/R 范围、数据规模与速度、滑块映射）统一收敛在 `ui/core/numeric_ranges.h`。
-- App 通过组合持有功能模块而非堆积状态：`VolumeControl` 封装音效浮层的全部状态（开关、拖拽、滚轮、几何、小区域 underlay 缓存与覆盖层绘制）；`AppLayout` 封装全部控件矩形与布局计算；`FieldEditor` 封装 8 个数值字段的显示文本、编辑缓冲与输入解析；`AudioEngine` 负责音频输出，`ActionRegistry` 负责下拉项注册分发，`UiComponent` 树负责绘制与按钮交互；`App` 只做协调与转发。
+- 按钮与下拉类控件由组件自身持有回调、内容与交互状态：面板持有常驻控件成员并在 `Update(ctx)`（非 const，渲染前调用）中同步几何、可见性、选中 / 展开状态、标签与数值模型；鼠标命中由 `UiComponent::HitButton` 按注册顺序返回控件指针，`App` 只负责按下 / 释放 / 键盘转发与设置捕获，不再维护 `ButtonId` / `DropdownId` 或 id → 动作表。`DropdownWidget` 自持项表、弹层几何与列表绘制，`CodeEditor` 通过 `OnTextChanged` 自报文本修改。数值范围规则（数值上下限、L/R 范围、数据规模与速度、滑块映射）统一收敛在 `ui/core/numeric_ranges.h`。
+- App 通过组合持有功能模块而非堆积状态：`VolumeControl` 封装音效浮层的全部状态（开关、拖拽、滚轮、几何、小区域 underlay 缓存与覆盖层绘制）；`AppLayout` 封装全部控件矩形与布局计算；`FieldEditor` 封装 8 个数值字段的显示文本、编辑缓冲与输入解析；`AudioEngine` 负责音频输出，`UiComponent` 树负责绘制、按钮 / 下拉交互与编辑器输入，`App` 只做协调与转发。
 
 ## CMake 组织
 
@@ -224,4 +230,6 @@ ctest --test-dir build --output-on-failure
 | `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println` / `Debug.Pause`、语法 / 运行时 / 超时错误 |
 | `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
 | `ui.button_widget` | `tests/ui/test_button_widget.cpp` | 53 | `ButtonWidget` 按下 / 释放 / 点击回调协议、`Click()` 程序化激活、禁用与隐藏拦截、`OnHover` 进入 / 离开与弹出层抑制、`UiComponent::HitButton` 注册顺序与隐藏回退、`PlaybackPanel` 按钮回调与禁用联动 |
-| **合计** |  | **2558** | 7 个套件全部通过（`PASS VisualSort tests: 2558 / 2558 checks passed in 7 suites`） |
+| `ui.dropdown_widget` | `tests/ui/test_dropdown_widget.cpp` | 60 | `DropdownWidget` 自带项表 / 选中项 / 显示覆盖、弹层几何与底部上翻、条目命中与边距、悬停高亮变化检测、鼠标点击与键盘 Up / Down / Enter / Space / Esc 选择、无效 / 关外操作与触发按钮回调 |
+| `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 40 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调 |
+| **合计** |  | **2658** | 9 个套件全部通过（`PASS VisualSort tests: 2658 / 2658 checks passed in 9 suites`） |

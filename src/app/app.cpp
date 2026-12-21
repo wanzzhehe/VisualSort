@@ -34,16 +34,8 @@ App::App(HWND hwnd) : hwnd_(hwnd) {
     rangeL_ = 0;
     rangeR_ = cfg_.size - 1;
 
-    sortEditor_.SetText(Utf8ToWide(GetJsSortPreset(jsPreset_).code));
-    genEditor_.SetText(Utf8ToWide(GetJsGeneratorPreset(genPreset_).code));
-    HDC screen = GetDC(hwnd_);
-    if (screen) {
-        Graphics measure(screen);
-        const float charWidth = MeasureTextWidth(measure, L"0000000000", fonts_.code) / 10.0f;
-        sortEditor_.SetCharWidth(charWidth > 4.0f ? charWidth : 7.2f);
-        genEditor_.SetCharWidth(charWidth > 4.0f ? charWidth : 7.2f);
-        ReleaseDC(hwnd_, screen);
-    }
+    scriptPanel_.SortEditor().SetText(Utf8ToWide(GetJsSortPreset(jsPreset_).code));
+    scriptPanel_.GeneratorEditor().SetText(Utf8ToWide(GetJsGeneratorPreset(genPreset_).code));
 
     audio_.Start();
 
@@ -114,11 +106,11 @@ int App::DebugVisibleLineCount() const {
 }
 
 App::CodeEditor& App::ActiveEditor() {
-    return activeTab_ == SideTab::JsGenerator ? genEditor_ : sortEditor_;
+    return activeTab_ == SideTab::JsGenerator ? scriptPanel_.GeneratorEditor() : scriptPanel_.SortEditor();
 }
 
 const App::CodeEditor& App::ActiveEditor() const {
-    return activeTab_ == SideTab::JsGenerator ? genEditor_ : sortEditor_;
+    return activeTab_ == SideTab::JsGenerator ? scriptPanel_.GeneratorEditor() : scriptPanel_.SortEditor();
 }
 
 bool App::IsGeneratorErrorActive() const {

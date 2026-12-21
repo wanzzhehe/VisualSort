@@ -10,8 +10,6 @@
 
 namespace vs::ui {
 
-class CodeEditor;
-
 // Plain view data built by App::Render and consumed by panels / overlays.
 
 struct HeaderModel {
@@ -66,7 +64,7 @@ struct DataModel {
     int valueMax = 999;
     int rangeL = 0;
     int rangeR = 47;
-    std::wstring distributionText;
+    int distributionIndex = 0;
     bool sizeSliderActive = false;
     int editingField = -1;
     std::wstring editBuffer;
@@ -75,12 +73,11 @@ struct DataModel {
 
 struct ScriptModel {
     SideTab activeTab = SideTab::Builtin;
-    DropdownId openDropdown = DropdownId::None;
-    const CodeEditor* sortEditor = nullptr;
-    const CodeEditor* genEditor = nullptr;
-    std::wstring algorithmText;
-    std::wstring sortPresetText;
-    std::wstring genPresetText;
+    int algorithmIndex = 0;
+    int sortPresetIndex = 0;
+    std::wstring sortPresetCustomText;  // non-empty when no preset is selected
+    int genPresetIndex = 0;
+    std::wstring genPresetCustomText;   // non-empty when no preset is selected
     int builtinAlgo = 0;
     bool sortErrorActive = false;
     std::wstring sortError;
@@ -97,15 +94,6 @@ struct VolumeModel {
     bool visible = false;
     float volume = 0.75f;
     bool dragging = false;
-};
-
-struct PopupModel {
-    bool visible = false;
-    const std::vector<std::wstring>* items = nullptr;
-    int selected = -1;
-    int hover = -1;
-    Gdiplus::RectF trigger;
-    Gdiplus::RectF box;
 };
 
 struct TooltipModel {
@@ -128,7 +116,6 @@ struct UiModel {
     DataModel data;
     ScriptModel script;
     VolumeModel volume;
-    PopupModel popup;
     TooltipModel tooltip;
     DebugModel debug;
 };

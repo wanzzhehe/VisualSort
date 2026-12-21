@@ -69,6 +69,16 @@ void ScriptPanel::Update(const UiRenderContext& ctx) {
     const bool generator = script.activeTab == SideTab::JsGenerator;
     const bool scriptTab = sort || generator;
 
+    // Measure the monospace cell width once the graphics context is available.
+    if (!charWidthMeasured_) {
+        const float charWidth = MeasureTextWidth(ctx.g, L"0000000000", ctx.fonts.code) / 10.0f;
+        sortEditor_.SetCharWidth(charWidth > 4.0f ? charWidth : 7.2f);
+        genEditor_.SetCharWidth(charWidth > 4.0f ? charWidth : 7.2f);
+        charWidthMeasured_ = true;
+    }
+    sortEditor_.SetBounds(layout.editor);
+    genEditor_.SetBounds(layout.editor);
+
     builtinTab_.SetBounds(layout.tabBuiltin);
     builtinTab_.SetSelected(builtin);
     jsSortTab_.SetBounds(layout.tabJsSort);
@@ -79,17 +89,20 @@ void ScriptPanel::Update(const UiRenderContext& ctx) {
     // Controls that only exist on some tabs are hidden elsewhere; hidden
     // widgets are neither drawn nor hit-tested.
     algorithmDropdown_.SetBounds(layout.ddAlgo);
+    algorithmDropdown_.SetViewHeight(ctx.viewHeight);
     algorithmDropdown_.SetVisible(builtin);
-    algorithmDropdown_.SetLabel(script.algorithmText);
-    algorithmDropdown_.SetOpen(script.openDropdown == DropdownId::Algorithm);
+    algorithmDropdown_.SetSelectedIndex(script.algorithmIndex);
+    algorithmDropdown_.SetDisplayText(L"");
     sortPresetDropdown_.SetBounds(layout.ddSortPreset);
+    sortPresetDropdown_.SetViewHeight(ctx.viewHeight);
     sortPresetDropdown_.SetVisible(sort);
-    sortPresetDropdown_.SetLabel(script.sortPresetText);
-    sortPresetDropdown_.SetOpen(script.openDropdown == DropdownId::SortPreset);
+    sortPresetDropdown_.SetSelectedIndex(script.sortPresetIndex);
+    sortPresetDropdown_.SetDisplayText(script.sortPresetCustomText);
     generatorPresetDropdown_.SetBounds(layout.ddGenPreset);
+    generatorPresetDropdown_.SetViewHeight(ctx.viewHeight);
     generatorPresetDropdown_.SetVisible(generator);
-    generatorPresetDropdown_.SetLabel(script.genPresetText);
-    generatorPresetDropdown_.SetOpen(script.openDropdown == DropdownId::GeneratorPreset);
+    generatorPresetDropdown_.SetSelectedIndex(script.genPresetIndex);
+    generatorPresetDropdown_.SetDisplayText(script.genPresetCustomText);
 
     debugPauseToggle_.SetBounds(layout.btnDebugPauseToggle);
     debugPauseToggle_.SetVisible(sort);
@@ -308,7 +321,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
         debugOutputButton_.Render(ctx);
         drawScriptLimits();
 
-        if (script.sortEditor) script.sortEditor->Render(ctx);
+        sortEditor_.Render(ctx);
 
         if (script.sortErrorActive && !script.sortError.empty()) {
             drawErrorBox(L"脚本执行失败", script.sortError);
@@ -350,7 +363,7 @@ void ScriptPanel::RenderContent(const UiRenderContext& ctx) const {
     applyGeneratorButton_.Render(ctx);
     drawScriptLimits();
 
-    if (script.genEditor) script.genEditor->Render(ctx);
+    genEditor_.Render(ctx);
 
     if (script.generatorErrorActive && !script.generatorError.empty()) {
         drawErrorBox(L"生成器执行失败", script.generatorError);

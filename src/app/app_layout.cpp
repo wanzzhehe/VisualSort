@@ -212,8 +212,6 @@ void AppLayout::Compute(float logicalW, float logicalH, ui::SideTab activeTab, V
 
 void App::UpdateLayout() {
     layout_.Compute(logicalW_, logicalH_, activeTab_, volume_);
-    sortEditor_.SetBounds(layout_.editor);
-    genEditor_.SetBounds(layout_.editor);
 }
 
 App::ChartGeom App::GetChartGeom() const {
@@ -239,79 +237,14 @@ float App::ChartMaxValue() const {
     return static_cast<float>(std::max(1, maxValue));
 }
 
-int App::DropdownCount(DropdownId id) const {
-    switch (id) {
-        case DropdownId::Distribution:   return kDistributionCount + 1;  // built-ins + custom JS generator
-        case DropdownId::Algorithm:      return kBuiltinCount;
-        case DropdownId::SortPreset:     return JsSortPresetCount();
-        case DropdownId::GeneratorPreset: return JsGeneratorPresetCount();
-        default:                         return 0;
-    }
+std::wstring App::SortScriptLabel() const {
+    if (jsPreset_ >= 0) return GetJsSortPreset(jsPreset_).name;
+    return sortScriptDisplayName_.empty() ? L"自定义脚本" : L"外部脚本：" + sortScriptDisplayName_;
 }
 
-int App::DropdownSelected(DropdownId id) const {
-    switch (id) {
-        case DropdownId::Distribution:    return static_cast<int>(cfg_.distribution);
-        case DropdownId::Algorithm:       return builtinAlgo_;
-        case DropdownId::SortPreset:      return jsPreset_;
-        case DropdownId::GeneratorPreset: return genPreset_;
-        default:                          return 0;
-    }
-}
-
-const wchar_t* App::DropdownItem(DropdownId id, int index) const {
-    switch (id) {
-        case DropdownId::Distribution:
-            return DistributionName(static_cast<Distribution>(index));
-        case DropdownId::Algorithm:
-            return GetAlgoInfo(static_cast<BuiltinAlgorithm>(index)).name;
-        case DropdownId::SortPreset:
-            return GetJsSortPreset(index).name;
-        case DropdownId::GeneratorPreset:
-            return GetJsGeneratorPreset(index).name;
-        default:
-            return L"";
-    }
-}
-
-std::wstring App::DropdownDisplayText(DropdownId id) const {
-    switch (id) {
-        case DropdownId::Distribution:
-            return DistributionName(cfg_.distribution);
-        case DropdownId::Algorithm:
-            return GetAlgoInfo(static_cast<BuiltinAlgorithm>(
-                                   std::clamp(builtinAlgo_, 0, kBuiltinCount - 1))).name;
-        case DropdownId::SortPreset:
-            if (jsPreset_ >= 0) return GetJsSortPreset(jsPreset_).name;
-            return sortScriptDisplayName_.empty() ? L"自定义脚本"
-                                                  : L"外部脚本：" + sortScriptDisplayName_;
-        case DropdownId::GeneratorPreset:
-            if (genPreset_ >= 0) return GetJsGeneratorPreset(genPreset_).name;
-            return genScriptDisplayName_.empty() ? L"自定义生成器"
-                                                 : L"外部生成器：" + genScriptDisplayName_;
-        default:
-            return L"";
-    }
-}
-
-RectF AppLayout::DropdownTrigger(ui::DropdownId id) const {
-    switch (id) {
-        case ui::DropdownId::Distribution:    return ddDist;
-        case ui::DropdownId::Algorithm:       return ddAlgo;
-        case ui::DropdownId::SortPreset:      return ddSortPreset;
-        case ui::DropdownId::GeneratorPreset: return ddGenPreset;
-        default:                              return RectF();
-    }
-}
-
-RectF AppLayout::PopupRect(ui::DropdownId id, int itemCount, float logicalH) const {
-    const RectF trigger = DropdownTrigger(id);
-    const float itemH = 34.0f;
-    const float height = static_cast<float>(itemCount) * itemH + 8.0f;
-    float y = trigger.GetBottom() + 5.0f;
-    if (y + height > logicalH - 8.0f) y = trigger.Y - 5.0f - height;
-    y = std::clamp(y, 8.0f, std::max(8.0f, logicalH - 8.0f - height));
-    return RectF(trigger.X, y, trigger.Width, height);
+std::wstring App::GeneratorScriptLabel() const {
+    if (genPreset_ >= 0) return GetJsGeneratorPreset(genPreset_).name;
+    return genScriptDisplayName_.empty() ? L"自定义生成器" : L"外部生成器：" + genScriptDisplayName_;
 }
 
 bool AppLayout::HitSizeSlider(float x, float y) const {
@@ -324,30 +257,13 @@ bool AppLayout::HitSpeedSlider(float x, float y) const {
            y >= sliderSpeedTrack.Y - 14.0f && y <= sliderSpeedTrack.GetBottom() + 14.0f;
 }
 
-RectF App::DropdownTriggerRect(DropdownId id) const {
-    return layout_.DropdownTrigger(id);
-}
-
-RectF App::PopupRect(DropdownId id) const {
-    return layout_.PopupRect(id, DropdownCount(id), logicalH_);
-}
-
-int App::PopupItemAt(float x, float y) const {
-    if (openDropdown_ == DropdownId::None) return -1;
-    const RectF box = PopupRect(openDropdown_);
-    if (x < box.X || x > box.GetRight() || y < box.Y + 4.0f || y >= box.GetBottom() - 4.0f) return -1;
-    const int index = static_cast<int>((y - (box.Y + 4.0f)) / 34.0f);
-    if (index < 0 || index >= DropdownCount(openDropdown_)) return -1;
-    return index;
-}
-
 ui::ButtonWidget* App::HitButton(float x, float y) const {
     // Topmost layers first: the debug popup swallows the pointer over its body.
     if (debugPopupVisible_) {
         if (ui::ButtonWidget* button = debugPopup_.HitButton(x, y)) return button;
         if (layout_.debugPopup.Contains(x, y)) return nullptr;
     }
-    if (openDropdown_ != DropdownId::None) return nullptr;
+    if (openDropdown_) return nullptr;
     if (ui::ButtonWidget* button = headerPanel_.HitButton(x, y)) return button;
     if (ui::ButtonWidget* button = chartPanel_.HitButton(x, y)) return button;
     if (ui::ButtonWidget* button = playbackPanel_.HitButton(x, y)) return button;
@@ -356,8 +272,8 @@ ui::ButtonWidget* App::HitButton(float x, float y) const {
 }
 
 HCURSOR App::CursorAt(float x, float y) const {
-    if (openDropdown_ != DropdownId::None) {
-        return LoadCursorW(nullptr, PopupItemAt(x, y) >= 0 ? IDC_HAND : IDC_ARROW);
+    if (openDropdown_) {
+        return LoadCursorW(nullptr, openDropdown_->ItemAt(x, y) >= 0 ? IDC_HAND : IDC_ARROW);
     }
     if (audio_.Available() &&
         (volume_.HitButton(x, y) || (volume_.PopupOpen() && volume_.HitSlider(x, y)))) {

@@ -75,6 +75,10 @@ Gdiplus::Color TokenColor(int kind) {
 
 CodeEditor::CodeEditor() : lines_{L""} {}
 
+void CodeEditor::NotifyTextChanged() {
+    if (onTextChanged_) onTextChanged_();
+}
+
 void CodeEditor::SetText(const std::wstring& text) {
     lines_.clear();
     const std::wstring normalized = NormalizeNewlines(text);
@@ -313,6 +317,7 @@ void CodeEditor::Undo() {
     undoStack_.pop_back();
     redoStack_.push_back(std::move(current));
     RestoreSnapshot(previous);
+    NotifyTextChanged();
 }
 
 void CodeEditor::Redo() {
@@ -322,6 +327,7 @@ void CodeEditor::Redo() {
     redoStack_.pop_back();
     undoStack_.push_back(std::move(current));
     RestoreSnapshot(next);
+    NotifyTextChanged();
 }
 
 void CodeEditor::DeleteSelectionRaw() {
@@ -385,6 +391,7 @@ void CodeEditor::InsertText(const std::wstring& text) {
     ReplaceSelectionRaw(text);
     dragging_ = false;
     EnsureCaretVisible();
+    NotifyTextChanged();
 }
 
 void CodeEditor::Backspace() {
@@ -411,6 +418,7 @@ void CodeEditor::Backspace() {
     }
     dragging_ = false;
     EnsureCaretVisible();
+    NotifyTextChanged();
 }
 
 void CodeEditor::DeleteForward() {
@@ -420,6 +428,7 @@ void CodeEditor::DeleteForward() {
         DeleteSelectionRaw();
         dragging_ = false;
         EnsureCaretVisible();
+        NotifyTextChanged();
         return;
     }
     std::wstring& line = lines_[static_cast<std::size_t>(caret_.line)];
@@ -438,6 +447,7 @@ void CodeEditor::DeleteForward() {
     anchor_ = caret_;
     dragging_ = false;
     EnsureCaretVisible();
+    NotifyTextChanged();
 }
 
 void CodeEditor::InsertNewline() {
@@ -480,6 +490,7 @@ void CodeEditor::InsertTab(bool outdent) {
     caret_.col -= remove;
     anchor_ = caret_;
     EnsureCaretVisible();
+    NotifyTextChanged();
 }
 
 void CodeEditor::CopySelection() const {
@@ -524,6 +535,7 @@ void CodeEditor::CutSelection() {
     DeleteSelectionRaw();
     dragging_ = false;
     EnsureCaretVisible();
+    NotifyTextChanged();
 }
 
 void CodeEditor::PasteClipboard() {

@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "app/action_registry.h"
 #include "app/app_layout.h"
 #include "app/field_editor.h"
 #include "app/volume_control.h"
@@ -24,7 +23,6 @@
 #include "ui/core/ui_layout.h"
 #include "ui/editor/code_editor.h"
 #include "ui/overlays/debug_popup.h"
-#include "ui/overlays/popup_menu.h"
 #include "ui/overlays/tooltip.h"
 #include "ui/panels/background_panel.h"
 #include "ui/panels/chart_panel.h"
@@ -85,7 +83,6 @@ private:
     using BarCornerStyle = ui::BarCornerStyle;
     using SideTab = ui::SideTab;
     using SliderDrag = ui::SliderDrag;
-    using DropdownId = ui::DropdownId;
     using CodeEditor = ui::CodeEditor;
     enum FieldIndex {
         FieldMin = ui::FieldMin,
@@ -115,13 +112,8 @@ private:
     ChartGeom GetChartGeom() const;
     void SyncFieldTexts();
     void ClampRangesToSize();
-    int DropdownCount(DropdownId id) const;
-    int DropdownSelected(DropdownId id) const;
-    const wchar_t* DropdownItem(DropdownId id, int index) const;
-    std::wstring DropdownDisplayText(DropdownId id) const;
-    Gdiplus::RectF DropdownTriggerRect(DropdownId id) const;
-    Gdiplus::RectF PopupRect(DropdownId id) const;
-    int PopupItemAt(float x, float y) const;
+    std::wstring SortScriptLabel() const;
+    std::wstring GeneratorScriptLabel() const;
     ui::ButtonWidget* HitButton(float x, float y) const;
     void PressButton(ui::ButtonWidget* button);
     void ClearPressedButton();
@@ -131,7 +123,6 @@ private:
     // ---- Actions ----------------------------------------------------------
     void RegisterActions();
     void BindWidgetCallbacks();
-    void RegisterDropdownActions();
     void HandleStartPause();
     void HandleStep();
     void HandleSkipToEnd();
@@ -141,6 +132,8 @@ private:
     void MarkAlgorithmChanged();
     bool IsJsTabActive() const { return activeTab_ == SideTab::JsSort || activeTab_ == SideTab::JsGenerator; }
     SideTab SortAlgoTab() const { return algoMode_ == AlgoMode::Builtin ? SideTab::Builtin : SideTab::JsSort; }
+    CodeEditor& SortEditor() { return scriptPanel_.SortEditor(); }
+    CodeEditor& GeneratorEditor() { return scriptPanel_.GeneratorEditor(); }
     CodeEditor& ActiveEditor();
     const CodeEditor& ActiveEditor() const;
     bool IsGeneratorErrorActive() const;
@@ -154,8 +147,7 @@ private:
     void UpdateSpeedFromX(float x);
     void ApplySizeValue(int newSize);
     void ApplySpeedValue(int newSpeed);
-    void OpenDropdown(DropdownId id);
-    void ApplyDropdown(DropdownId id, int index);
+    void OpenDropdown(ui::DropdownWidget& dropdown);
     void ClosePopup();
     void ApplyDistributionChoice(int index);
     void ApplyAlgorithmChoice(int index);
@@ -223,8 +215,6 @@ private:
 
     // Sidebar tabs / editors
     SideTab activeTab_ = SideTab::Builtin;
-    CodeEditor sortEditor_;
-    CodeEditor genEditor_;
     int jsPreset_ = 0;   // -1 = script loaded from an external file
     int genPreset_ = 0;  // -1 = generator loaded from an external file
     std::wstring sortScriptDisplayName_;
@@ -291,8 +281,7 @@ private:
     int chartHover_ = -1;
     SliderDrag sliderDrag_ = SliderDrag::None;
     ui::ButtonWidget* pressedButton_ = nullptr;
-    DropdownId openDropdown_ = DropdownId::None;
-    int popupHover_ = -1;
+    ui::DropdownWidget* openDropdown_ = nullptr;
     bool liveResizing_ = false;
     // Retained-backbuffer optimisation: playback frames only need to repaint
     // stats/chart/playback. Any user input, resize, caret blink or focus change
@@ -311,7 +300,6 @@ private:
     AppLayout layout_;
     FieldEditor fieldEditor_;
     VolumeControl volume_;
-    ActionRegistry<DropdownId, int> dropdownActions_;
 
     // UI component tree (all rendering is delegated to these components).
     ui::BackgroundPanel backgroundPanel_;
@@ -321,7 +309,6 @@ private:
     ui::PlaybackPanel playbackPanel_;
     ui::DataPanel dataPanel_;
     ui::ScriptPanel scriptPanel_;
-    ui::PopupMenu popupMenu_;
     ui::Tooltip tooltip_;
     ui::DebugPopup debugPopup_;
 };

@@ -32,8 +32,10 @@ void App::ActivateSideTab(SideTab tab) {
     }
     // JsGenerator only changes the editor view and keeps the last sort algorithm mode.
     activeTab_ = tab;
-    openDropdown_ = DropdownId::None;
-    popupHover_ = -1;
+    if (openDropdown_) {
+        openDropdown_->Close();
+        openDropdown_ = nullptr;
+    }
     UpdateLayout();
     if (algoMode_ != previousMode) MarkAlgorithmChanged();
 }
@@ -53,7 +55,7 @@ void App::SetSideTab(SideTab tab) {
     if (activeTab_ == tab) return;
     ActivateSideTab(tab);
     fileIoError_.clear();
-    if (activeTab_ != SideTab::JsSort) sortEditor_.ClearErrorLine();
+    if (activeTab_ != SideTab::JsSort) SortEditor().ClearErrorLine();
     Redraw();
 }
 
@@ -61,22 +63,22 @@ bool App::GenerateDataFromConfig() {
     std::vector<int> generated;
     if (cfg_.distribution == Distribution::CustomJavaScript) {
         const GeneratorResult result = RunJavaScriptGenerator(
-            WideToUtf8(genEditor_.Text()), cfg_.size, cfg_.valueMin, cfg_.valueMax, generatorBaseDir_,
+            WideToUtf8(GeneratorEditor().Text()), cfg_.size, cfg_.valueMin, cfg_.valueMax, generatorBaseDir_,
             scriptTimeoutMs_);
         AppendDebugOutput(result.debugOutput);
         if (!result.ok) {
             generatorError_ = Utf8ToWide(result.error);
-            genEditor_.SetErrorLine(ParseErrorLineFromMessage(result.error));
+            GeneratorEditor().SetErrorLine(ParseErrorLineFromMessage(result.error));
             if (activeTab_ != SideTab::JsGenerator) ActivateSideTab(SideTab::JsGenerator);
             RewindPlayback(false);
             return false;
         }
         generatorError_.clear();
-        genEditor_.ClearErrorLine();
+        GeneratorEditor().ClearErrorLine();
         generated = result.data;
     } else {
         generatorError_.clear();
-        genEditor_.ClearErrorLine();
+        GeneratorEditor().ClearErrorLine();
         try {
             generated = GenerateData(cfg_, rng_);
         } catch (const std::exception& e) {
@@ -176,7 +178,7 @@ void App::CommitFieldEdit() {
         }
         Redraw();
     } else if (resetOnly) {
-        sortEditor_.ClearErrorLine();
+        SortEditor().ClearErrorLine();
         RewindPlayback(false);
         Redraw();
     } else {
@@ -309,8 +311,8 @@ void App::PollImportedScripts() {
         importedScriptLastUtf8_[slot] = content;
         const std::wstring text = Utf8ToWide(content);
         if (slot == 1) {
-            genEditor_.SetText(text);
-            genEditor_.ClearErrorLine();
+            GeneratorEditor().SetText(text);
+            GeneratorEditor().ClearErrorLine();
             genPreset_ = -1;
             generatorError_.clear();
             fileIoError_.clear();
@@ -320,8 +322,8 @@ void App::PollImportedScripts() {
                 Redraw();
             }
         } else {
-            sortEditor_.SetText(text);
-            sortEditor_.ClearErrorLine();
+            SortEditor().SetText(text);
+            SortEditor().ClearErrorLine();
             jsPreset_ = -1;
             fileIoError_.clear();
             MarkAlgorithmChanged();
@@ -337,9 +339,9 @@ void App::PollImportedScripts() {
 
 void App::ApplyExternalScriptText(bool generator, const std::wstring& text) {
     if (generator) {
-        if (genEditor_.Text() == text) return;
-        genEditor_.SetText(text);
-        genEditor_.ClearErrorLine();
+        if (GeneratorEditor().Text() == text) return;
+        GeneratorEditor().SetText(text);
+        GeneratorEditor().ClearErrorLine();
         genPreset_ = -1;
         genScriptDisplayName_.clear();
         generatorError_.clear();
@@ -350,9 +352,9 @@ void App::ApplyExternalScriptText(bool generator, const std::wstring& text) {
             Redraw();
         }
     } else {
-        if (sortEditor_.Text() == text) return;
-        sortEditor_.SetText(text);
-        sortEditor_.ClearErrorLine();
+        if (SortEditor().Text() == text) return;
+        SortEditor().SetText(text);
+        SortEditor().ClearErrorLine();
         jsPreset_ = -1;
         sortScriptDisplayName_.clear();
         fileIoError_.clear();
@@ -511,8 +513,8 @@ void App::ImportScriptFile(const std::wstring& path) {
         genScriptDisplayName_ = name;
         generatorBaseDir_ = DirectoryOf(fullPath);
         UnfocusEditor();
-        genEditor_.SetText(text);
-        genEditor_.ClearErrorLine();
+        GeneratorEditor().SetText(text);
+        GeneratorEditor().ClearErrorLine();
         generatorError_.clear();
         if (cfg_.distribution == Distribution::CustomJavaScript) {
             RegenerateCurrent();
@@ -523,8 +525,8 @@ void App::ImportScriptFile(const std::wstring& path) {
         jsPreset_ = -1;
         sortScriptDisplayName_ = name;
         UnfocusEditor();
-        sortEditor_.SetText(text);
-        sortEditor_.ClearErrorLine();
+        SortEditor().SetText(text);
+        SortEditor().ClearErrorLine();
         MarkAlgorithmChanged();
         Redraw();
     }

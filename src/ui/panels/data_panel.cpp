@@ -29,8 +29,9 @@ void DataPanel::Update(const UiRenderContext& ctx) {
     regenButton_.SetBounds(layout.btnRegen);
     fullRangeButton_.SetBounds(layout.btnFullRange);
     distDropdown_.SetBounds(layout.ddDist);
-    distDropdown_.SetLabel(data.distributionText);
-    distDropdown_.SetOpen(ctx.model->script.openDropdown == DropdownId::Distribution);
+    distDropdown_.SetViewHeight(ctx.viewHeight);
+    distDropdown_.SetSelectedIndex(data.distributionIndex);
+    distDropdown_.SetDisplayText(L"");
     UpdateButtons(ctx);
 }
 

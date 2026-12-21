@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "ui/core/panel.h"
+#include "ui/editor/code_editor.h"
 #include "ui/widgets/button.h"
 #include "ui/widgets/chip.h"
 #include "ui/widgets/dropdown.h"
@@ -15,12 +16,17 @@ namespace vs::ui {
 //   * JS sort: QuickJS sorting script editor with presets / import / export
 //   * JS generator: QuickJS data generator editor, preset / import / export / apply
 //
-// Tabs, dropdown triggers and buttons are persistent interactive widgets; the
-// controller binds their callbacks once and only keeps the per-tab visibility
-// current through Update().
+// The card owns both code editors and every interactive widget of the card
+// (tabs, dropdowns with their item lists, buttons); the controller binds
+// their callbacks once and only feeds model data through Update().
 class ScriptPanel : public Panel {
 public:
     ScriptPanel();
+
+    CodeEditor& SortEditor() { return sortEditor_; }
+    const CodeEditor& SortEditor() const { return sortEditor_; }
+    CodeEditor& GeneratorEditor() { return genEditor_; }
+    const CodeEditor& GeneratorEditor() const { return genEditor_; }
 
     ChipWidget& BuiltinTab() { return builtinTab_; }
     ChipWidget& JsSortTab() { return jsSortTab_; }
@@ -35,8 +41,8 @@ public:
     SwitchChipWidget& DebugPauseToggle() { return debugPauseToggle_; }
     ButtonWidget& ApplyGeneratorButton() { return applyGeneratorButton_; }
 
-    // Refreshes the interactive widgets from the current frame: geometry,
-    // per-tab visibility, selected / open state and dropdown labels.
+    // Refreshes the interactive widgets and editors from the current frame:
+    // geometry, per-tab visibility, selected / open state and dropdown content.
     void Update(const UiRenderContext& ctx);
 
 protected:
@@ -55,6 +61,9 @@ private:
     ButtonWidget debugOutputButton_;
     SwitchChipWidget debugPauseToggle_;
     ButtonWidget applyGeneratorButton_;
+    CodeEditor sortEditor_;
+    CodeEditor genEditor_;
+    bool charWidthMeasured_ = false;
 
     // Cached wrapped algorithm summary (avoids re-measuring every frame).
     mutable int cachedAlgo_ = -1;

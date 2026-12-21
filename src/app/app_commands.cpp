@@ -1,7 +1,10 @@
-// Registration-based controller actions for buttons and dropdown selections.
+// Widget callback binding: buttons, dropdowns (content + selection) and editors
+// own their interaction logic; the controller only provides the handlers and
+// the domain data the widgets display.
 #include "app/app.h"
 
 #include <utility>
+#include <vector>
 
 namespace vs {
 
@@ -9,6 +12,40 @@ void App::BindWidgetCallbacks() {
     // Every button owns its own callback; clicking the widget (or invoking its
     // Click() for keyboard shortcuts) runs the handler directly.
     auto bind = [](ui::ButtonWidget& button, auto&& fn) { button.SetOnClick(std::forward<decltype(fn)>(fn)); };
+
+    // Each dropdown owns its item list and popup logic; the controller only
+    // fills the static lists and handles the picked index.
+    {
+        std::vector<std::wstring> distributions;
+        for (int i = 0; i <= kDistributionCount; ++i) {
+            distributions.emplace_back(DistributionName(static_cast<Distribution>(i)));
+        }
+        dataPanel_.DistributionDropdown().SetItems(std::move(distributions));
+
+        std::vector<std::wstring> algorithms;
+        for (int i = 0; i < kBuiltinCount; ++i) {
+            algorithms.emplace_back(GetAlgoInfo(static_cast<BuiltinAlgorithm>(i)).name);
+        }
+        scriptPanel_.AlgorithmDropdown().SetItems(std::move(algorithms));
+
+        std::vector<std::wstring> sortPresets;
+        for (int i = 0; i < JsSortPresetCount(); ++i) sortPresets.emplace_back(GetJsSortPreset(i).name);
+        scriptPanel_.SortPresetDropdown().SetItems(std::move(sortPresets));
+
+        std::vector<std::wstring> generatorPresets;
+        for (int i = 0; i < JsGeneratorPresetCount(); ++i) {
+            generatorPresets.emplace_back(GetJsGeneratorPreset(i).name);
+        }
+        scriptPanel_.GeneratorPresetDropdown().SetItems(std::move(generatorPresets));
+    }
+    dataPanel_.DistributionDropdown().SetOnSelect([this](int index) { ApplyDistributionChoice(index); });
+    scriptPanel_.AlgorithmDropdown().SetOnSelect([this](int index) { ApplyAlgorithmChoice(index); });
+    scriptPanel_.SortPresetDropdown().SetOnSelect([this](int index) { ApplySortPresetChoice(index); });
+    scriptPanel_.GeneratorPresetDropdown().SetOnSelect([this](int index) { ApplyGeneratorPresetChoice(index); });
+
+    // The editors report user edits themselves instead of App diffing Text().
+    scriptPanel_.SortEditor().SetOnTextChanged([this] { NotifySortScriptEdited(); });
+    scriptPanel_.GeneratorEditor().SetOnTextChanged([this] { NotifyGeneratorScriptEdited(); });
 
     // Playback controls.
     bind(playbackPanel_.StartButton(), [this] { HandleStartPause(); });
@@ -30,7 +67,7 @@ void App::BindWidgetCallbacks() {
         rangeL_ = 0;
         rangeR_ = cfg_.size - 1;
         SyncFieldTexts();
-        sortEditor_.ClearErrorLine();
+        SortEditor().ClearErrorLine();
         RewindPlayback(false);
         Redraw();
     });
@@ -48,11 +85,15 @@ void App::BindWidgetCallbacks() {
     bind(scriptPanel_.JsSortTab(), [this] { SetSideTab(SideTab::JsSort); });
     bind(scriptPanel_.JsGeneratorTab(), [this] { SetSideTab(SideTab::JsGenerator); });
 
-    // Dropdown triggers.
-    bind(dataPanel_.DistributionDropdown(), [this] { OpenDropdown(DropdownId::Distribution); });
-    bind(scriptPanel_.AlgorithmDropdown(), [this] { OpenDropdown(DropdownId::Algorithm); });
-    bind(scriptPanel_.SortPresetDropdown(), [this] { OpenDropdown(DropdownId::SortPreset); });
-    bind(scriptPanel_.GeneratorPresetDropdown(), [this] { OpenDropdown(DropdownId::GeneratorPreset); });
+    // Dropdown triggers coordinate "one open list at a time" through the app.
+    ui::DropdownWidget& distDropdown = dataPanel_.DistributionDropdown();
+    ui::DropdownWidget& algoDropdown = scriptPanel_.AlgorithmDropdown();
+    ui::DropdownWidget& sortPresetDropdown = scriptPanel_.SortPresetDropdown();
+    ui::DropdownWidget& genPresetDropdown = scriptPanel_.GeneratorPresetDropdown();
+    bind(distDropdown, [this, &distDropdown] { OpenDropdown(distDropdown); });
+    bind(algoDropdown, [this, &algoDropdown] { OpenDropdown(algoDropdown); });
+    bind(sortPresetDropdown, [this, &sortPresetDropdown] { OpenDropdown(sortPresetDropdown); });
+    bind(genPresetDropdown, [this, &genPresetDropdown] { OpenDropdown(genPresetDropdown); });
 
     // External script file controls.
     bind(scriptPanel_.ImportButton(), [this] { HandleImportDialog(); });
@@ -91,39 +132,27 @@ void App::BindWidgetCallbacks() {
     });
 }
 
-void App::RegisterDropdownActions() {
-    dropdownActions_.Register(DropdownId::Distribution, [this](int index) { ApplyDistributionChoice(index); });
-    dropdownActions_.Register(DropdownId::Algorithm, [this](int index) { ApplyAlgorithmChoice(index); });
-    dropdownActions_.Register(DropdownId::SortPreset, [this](int index) { ApplySortPresetChoice(index); });
-    dropdownActions_.Register(DropdownId::GeneratorPreset, [this](int index) { ApplyGeneratorPresetChoice(index); });
-}
-
 void App::RegisterActions() {
     BindWidgetCallbacks();
-    RegisterDropdownActions();
 }
 
-void App::OpenDropdown(DropdownId id) {
-    openDropdown_ = id;
-    const int selected = DropdownSelected(id);
-    popupHover_ = selected >= 0 ? selected : 0;
+void App::OpenDropdown(ui::DropdownWidget& dropdown) {
+    if (openDropdown_ == &dropdown) return;
+    if (openDropdown_) openDropdown_->Close();
+    dropdown.Open();
+    openDropdown_ = dropdown.IsOpen() ? &dropdown : nullptr;
     Redraw();
 }
 
 void App::ClosePopup() {
-    if (openDropdown_ == DropdownId::None) return;
-    openDropdown_ = DropdownId::None;
-    popupHover_ = -1;
+    if (!openDropdown_) return;
+    openDropdown_->Close();
+    openDropdown_ = nullptr;
     Redraw();
 }
 
-void App::ApplyDropdown(DropdownId id, int index) {
-    dropdownActions_.Invoke(id, index);
-}
-
 void App::ApplyDistributionChoice(int index) {
-    const int count = DropdownCount(DropdownId::Distribution);
-    if (index < 0 || index >= count) return;
+    if (index < 0 || index > kDistributionCount) return;
     const bool custom = (index == static_cast<int>(Distribution::CustomJavaScript));
     cfg_.distribution = static_cast<Distribution>(index);
     fileIoError_.clear();
@@ -137,7 +166,7 @@ void App::ApplyDistributionChoice(int index) {
 
 void App::ApplyAlgorithmChoice(int index) {
     builtinAlgo_ = index;
-    sortEditor_.ClearErrorLine();
+    SortEditor().ClearErrorLine();
     MarkAlgorithmChanged();
     Redraw();
 }
@@ -149,8 +178,8 @@ void App::ApplySortPresetChoice(int index) {
     sortScriptDisplayName_.clear();
     fileIoError_.clear();
     UnfocusEditor();
-    sortEditor_.SetText(Utf8ToWide(GetJsSortPreset(index).code));
-    sortEditor_.ClearErrorLine();
+    SortEditor().SetText(Utf8ToWide(GetJsSortPreset(index).code));
+    SortEditor().ClearErrorLine();
     MarkAlgorithmChanged();
     Redraw();
 }
@@ -163,8 +192,8 @@ void App::ApplyGeneratorPresetChoice(int index) {
     generatorBaseDir_.clear();
     fileIoError_.clear();
     UnfocusEditor();
-    genEditor_.SetText(Utf8ToWide(GetJsGeneratorPreset(index).code));
-    genEditor_.ClearErrorLine();
+    GeneratorEditor().SetText(Utf8ToWide(GetJsGeneratorPreset(index).code));
+    GeneratorEditor().ClearErrorLine();
     generatorError_.clear();
     if (cfg_.distribution == Distribution::CustomJavaScript) {
         RegenerateCurrent();

@@ -2,7 +2,7 @@
 #   core/     base component hierarchy, context, layout/model, theme, helpers
 #   widgets/  reusable widgets (buttons, dropdown, slider, numeric field, cards)
 #   panels/   functional panels (background, header, stats, chart, playback, data, script)
-#   overlays/ popup menu and tooltip overlays
+#   overlays/ debug output popup, tooltip and volume popup overlays
 #   editor/   custom code editor (also a UiComponent)
 add_library(visualsort_ui STATIC
     core/gdi_utils.cpp
@@ -23,7 +23,6 @@ add_library(visualsort_ui STATIC
     panels/data_panel.cpp
     panels/script_panel.cpp
     overlays/debug_popup.cpp
-    overlays/popup_menu.cpp
     overlays/tooltip.cpp
     overlays/volume_popup.cpp
 )
