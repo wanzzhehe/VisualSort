@@ -4,6 +4,13 @@
 
 ## 开发记录
 
+### PowerShell 工具脚本迁移到 PowerShell 7
+- `tools/capture.ps1` 与 `tools/ui_auto.ps1` 重构为 PowerShell 7（`pwsh`）脚本：添加 `#requires -Version 7.0`、`[CmdletBinding()]`、`Set-StrictMode -Version Latest` 与 `$ErrorActionPreference = 'Stop'`；改用 `Add-Type -AssemblyName System.Drawing.Common`、`::new()` 构造、三元表达式、`??`、`-split ':', 2`、`[IntPtr]::new(...)` / `[IntPtr]::Zero` 等现代写法；P/Invoke 声明统一格式并标注 `MarshalAs(UnmanagedType.Bool)`。
+- 重构 `ui_auto.ps1` 内部辅助函数：坐标缩放、光标移动、`LParam` 组装、`WM_*` 发送与命名键表（`$script:SpecialKeys`）集中封装，保留原有全部动作（`click / dblclick / down / up / move / key / keyup / type / ctrl / paste / paste64 / cut / copy / selectall / fg / sleep / shot / wheel / reposition / dims`）与日志输出。
+- 修复 `Update-ClientOrigin`：`ClientToScreen` 会以传入 `POINT` 作为输入坐标，原实现重复调用时把上次的屏幕坐标当客户坐标再次累加；现在每次查询前重置 `POINT` 为零。
+- 清理未使用的 P/Invoke（如 `capture.ps1` 中未使用的 `GetClientRect` / `ShowWindow`）；路径创建与 PNG 保存改用 .NET API 并确保 `Graphics` / `Bitmap` 在 `finally` 中释放。
+- 验证：使用 `pwsh` 7.7.1 运行 `tools/ui_auto.ps1`（点击标签页、`selectall` + `paste64`、双击、滚轮、截图、最大化 / 还原 / 关闭）与 `tools/capture.ps1` 均正常；项目构建与测试通过。
+
 ### 合并自定义标题栏与顶部栏（按参考样式）
 - 参考样式要求窗口按钮位于顶部栏右上角、QuickJS 状态徽标与音效开关左移让位，因此移除独立的 34px 迷你标题栏条带与 `TitleBarPanel`，由 `HeaderPanel` 同时承担顶部栏与自定义标题栏渲染：左侧保留 Logo / VisualSort 标题，右侧依次为 QuickJS 状态徽标、音效开关、最小化 / 最大化（还原）/ 关闭按钮（`WindowButtonWidget` 仍为独立控件，`HeaderPanel` 持有并注册到命中测试）。
 - 布局恢复单行顶栏：`AppLayout::Compute` 中 `top` 恢复为 `76`，标题栏窗口按钮放在顶栏右侧（`46×34` 逻辑像素、`y = 15`，关闭按钮贴右边缘），音效开关右缘贴齐 `btnWinMin.X - 10`、QuickJS 徽标紧随其左；统计、图表、侧栏等高度与原先一致，窗口最小客户区高度恢复为 `672`，初始高度恢复为 `clamp(workHeight - 16, 600, 900)`。`kTitleBarHeight` 改为 `64`（整个顶栏行作为拖动 / 双击最大化区域）。
@@ -210,7 +217,7 @@ VisualSort/
 │  ├─ scripting/                  test_js_sort.cpp、test_js_generator.cpp
 │  └─ ui/                         test_ui_numeric.cpp、test_button_widget.cpp
 ├─ resources/                     图标、DPI 清单、资源脚本
-├─ tools/                         图标生成与 UI 自动化辅助脚本（开发用）
+├─ tools/                         图标生成与 UI 自动化辅助脚本（PowerShell 7 / pwsh，开发用）
 └─ docs/                          README 截图
 ```
 
