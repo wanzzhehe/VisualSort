@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "ui/core/chart_metrics.h"
+#include "ui/panels/chart_scene.h"
+#include "ui/vulkan/chart_renderer.h"
 
 namespace vs::ui {
 
@@ -12,48 +14,79 @@ using namespace Gdiplus;
 
 namespace {
 
-void FillTriangleDown(Graphics& g, float cx, float top, float halfWidth, float height, const Color& color) {
-    PointF pts[3] = {{cx - halfWidth, top}, {cx + halfWidth, top}, {cx, top + height}};
-    SolidBrush brush(color);
-    g.FillPolygon(&brush, pts, 3);
+Gdiplus::Color PrimitiveColor(const float rgba[4]) {
+    auto channel = [](float value) {
+        return static_cast<unsigned char>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f));
+    };
+    return Gdiplus::Color(channel(rgba[3]), channel(rgba[0]), channel(rgba[1]), channel(rgba[2]));
 }
 
-bool HighlightForIndex(const ChartModel& model, int index, Color& top, Color& bottom) {
-    if (!model.hasActiveStep) return false;
-    const Step& s = model.activeStep;
-    Color base;
-    switch (s.type) {
-        case StepType::Compare:
-            if (index == s.i) {
-                base = Rgb(0xFFD166);
-            } else if (index == s.j) {
-                base = Rgb(0xFF9F5A);
-            } else {
-                return false;
-            }
-            break;
-        case StepType::CompareValue:
-            if (index != s.i) return false;
-            base = Rgb(0xFFD166);
-            break;
-        case StepType::Access:
-            if (index != s.i) return false;
-            base = Rgb(0x5FDBFF);
-            break;
-        case StepType::Assign:
-            if (index != s.i) return false;
-            base = Rgb(0xD6A2FF);
-            break;
-        case StepType::Swap:
-            if (index != s.i && index != s.j) return false;
-            base = Rgb(0x5DE795);
-            break;
-        default:
-            return false;
+void FillPrimitive(Graphics& g, const ChartPrimitive& p) {
+    if (p.width <= 0.0f || p.height <= 0.0f) return;
+    const Color color = PrimitiveColor(p.color);
+    const Color capColor = PrimitiveColor(p.capColor);
+
+    if (p.shape == ChartPrimitive::Shape::TriangleDown) {
+        PointF points[3] = {{p.x, p.y},
+                            {p.x + p.width, p.y},
+                            {p.x + p.width * 0.5f, p.y + p.height}};
+        SolidBrush brush(color);
+        g.FillPolygon(&brush, points, 3);
+        return;
     }
-    top = base;
-    bottom = Darken(base, 0.24f);
-    return true;
+
+    const float w = p.width;
+    const float h = p.height;
+    const float maxRadius = std::min(w, h) * 0.5f;
+    const float rt = std::clamp(p.radiusTop, 0.0f, maxRadius);
+    const float rb = std::clamp(p.radiusBottom, 0.0f, maxRadius);
+    if (rt <= 0.01f && rb <= 0.01f) {
+        SolidBrush body(color);
+        g.FillRectangle(&body, RectF(p.x, p.y, w, h));
+        if (p.capHeight > 0.0f) {
+            SolidBrush cap(capColor);
+            g.FillRectangle(&cap, RectF(p.x, p.y, w, std::min(p.capHeight, h)));
+        }
+        return;
+    }
+
+    GraphicsPath path;
+    const float dt = rt * 2.0f;
+    const float db = rb * 2.0f;
+    path.AddLine(p.x, p.y + h - rb, p.x, p.y + rt);
+    if (rt > 0.0f) path.AddArc(p.x, p.y, dt, dt, 180.0f, 90.0f);
+    path.AddLine(p.x + rt, p.y, p.x + w - rt, p.y);
+    if (rt > 0.0f) path.AddArc(p.x + w - dt, p.y, dt, dt, 270.0f, 90.0f);
+    path.AddLine(p.x + w, p.y + rt, p.x + w, p.y + h - rb);
+    if (rb > 0.0f) path.AddArc(p.x + w - db, p.y + h - db, db, db, 0.0f, 90.0f);
+    path.AddLine(p.x + w - rb, p.y + h, p.x + rb, p.y + h);
+    if (rb > 0.0f) path.AddArc(p.x, p.y + h - db, db, db, 90.0f, 90.0f);
+    path.CloseFigure();
+
+    SolidBrush body(color);
+    g.FillPath(&body, &path);
+    if (p.capHeight > 0.0f) {
+        const GraphicsState state = g.Save();
+        g.SetClip(&path);
+        SolidBrush cap(capColor);
+        g.FillRectangle(&cap, RectF(p.x, p.y, w, std::min(p.capHeight, h)));
+        g.Restore(state);
+    }
+}
+
+// GDI+ fallback for the chart primitives (used when Vulkan is unavailable).
+void RenderSceneGdi(Graphics& g, const ChartScene& scene) {
+    const GraphicsState state = g.Save();
+    g.ResetTransform();
+    g.SetPageUnit(UnitPixel);
+    g.TranslateTransform(static_cast<float>(scene.originX), static_cast<float>(scene.originY));
+    const SmoothingMode savedSmoothing = g.GetSmoothingMode();
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    for (const ChartPrimitive& primitive : scene.primitives) {
+        FillPrimitive(g, primitive);
+    }
+    g.SetSmoothingMode(savedSmoothing);
+    g.Restore(state);
 }
 
 std::wstring StateBadgeText(PlayState state) {
@@ -76,9 +109,7 @@ ChartPanel::ChartPanel() {
     AddButton(squareCornerButton_);
 }
 
-ChartPanel::~ChartPanel() {
-    ReleaseSprites();
-}
+ChartPanel::~ChartPanel() = default;
 
 void ChartPanel::Update(const UiRenderContext& ctx) {
     const UiLayout& layout = *ctx.layout;
@@ -90,77 +121,32 @@ void ChartPanel::Update(const UiRenderContext& ctx) {
     UpdateButtons(ctx);
 }
 
-void ChartPanel::ReleaseSprites() const {
-    for (const CornerSprite& sprite : sprites_) {
-        if (sprite.dc) {
-            if (sprite.oldBitmap) SelectObject(sprite.dc, sprite.oldBitmap);
-            if (sprite.bitmap) DeleteObject(sprite.bitmap);
-            DeleteDC(sprite.dc);
-        }
-    }
-    sprites_.clear();
-    spriteBarWidth_ = 0;
-    spriteRadius_ = 0;
-    spriteBand_ = 0;
-}
-
-const ChartPanel::CornerSprite* ChartPanel::EnsureSprite(int barWidth, int radius, int band,
-                                                         const Color& body, const Color& cap,
-                                                         bool hasBand) const {
-    if (barWidth <= 0 || radius <= 0) return nullptr;
-    if (barWidth != spriteBarWidth_ || radius != spriteRadius_ || band != spriteBand_) {
-        ReleaseSprites();
-        spriteBarWidth_ = barWidth;
-        spriteRadius_ = radius;
-        spriteBand_ = band;
-    }
-    const unsigned key = body.GetValue();
-    for (const CornerSprite& sprite : sprites_) {
-        if (sprite.bodyArgb == key && sprite.hasBand == hasBand) return &sprite;
-    }
-
-    // Rounded top strip: width = bar width, height = corner radius. The bottom
-    // edge of this strip is flat, so the batched body rectangles continue it
-    // seamlessly. Drawn once per (bar width, radius, band, colour) and cached.
-    const int w = barWidth;
-    const int h = radius;
-    Bitmap chrome(w, h, PixelFormat32bppPARGB);
-    {
-        Graphics cg(&chrome);
-        cg.Clear(Color(0, 0, 0, 0));
-        cg.SetSmoothingMode(SmoothingModeAntiAlias);
-        cg.SetPixelOffsetMode(PixelOffsetModeHighQuality);
-        cg.SetPageUnit(UnitPixel);
-
-        const float W = static_cast<float>(w);
-        const float H = static_cast<float>(h);
-        const float r = static_cast<float>(std::min(radius, barWidth / 2));
-        const float d = r * 2.0f;
-        GraphicsPath path;
-        path.AddLine(0.0f, H, 0.0f, r);
-        path.AddArc(0.0f, 0.0f, d, d, 180.0f, 90.0f);
-        path.AddArc(W - d, 0.0f, d, d, 270.0f, 90.0f);
-        path.AddLine(W, r, W, H);
-        path.CloseFigure();
-
-        SolidBrush bodyBrush(body);
-        cg.FillPath(&bodyBrush, &path);
-        if (hasBand && band > 0) {
-            cg.SetClip(&path);
-            SolidBrush capBrush(cap);
-            cg.FillRectangle(&capBrush, 0.0f, 0.0f, W, static_cast<float>(std::min(band, h)));
-            cg.ResetClip();
+void ChartPanel::RenderChartLayer(const UiRenderContext& ctx, const ChartScene& scene) const {
+    if (!vulkanInitAttempted_) {
+        vulkanInitAttempted_ = true;
+        vulkan_ = std::make_unique<VulkanChartRenderer>();
+        if (vulkan_->Initialize()) {
+            const std::string message = std::string("[VisualSort] Vulkan chart renderer: ") +
+                                        (vulkan_->AdapterName() ? vulkan_->AdapterName() : "unknown") + "\n";
+            OutputDebugStringA(message.c_str());
+        } else {
+            vulkan_.reset();
+            OutputDebugStringA("[VisualSort] Vulkan unavailable; chart panel uses GDI+ fallback\n");
         }
     }
 
-    CornerSprite sprite;
-    sprite.width = w;
-    sprite.height = h;
-    sprite.bodyArgb = key;
-    sprite.hasBand = hasBand;
-    CreatePremultipliedDib(chrome, w, h, sprite.dc, sprite.bitmap, sprite.oldBitmap);
-    sprites_.push_back(sprite);
-    return &sprites_.back();
+    Graphics& g = ctx.g;
+    if (vulkan_ && vulkan_->Available()) {
+        HDC target = g.GetHDC();
+        if (target) {
+            const bool rendered = vulkan_->Render(scene.primitives, scene.pixelWidth, scene.pixelHeight,
+                                                  target, scene.originX, scene.originY);
+            g.ReleaseHDC(target);
+            if (rendered) return;
+        }
+        vulkan_.reset();
+    }
+    RenderSceneGdi(g, scene);
 }
 
 void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
@@ -438,360 +424,21 @@ void ChartPanel::RenderContent(const UiRenderContext& ctx) const {
     }
 
     if (n <= 0) return;
-    const ChartGeometry geom = ComputeChartGeometry(card, n);
-    // Uniform integer bar widths + constant integer gaps (shared with hover hit-testing).
-    const ChartBarLayout bars = ComputeChartBarLayout(geom.plotLeft, geom.plotRight, n, ctx.dpiScale);
-    const float maxValue = std::max(1.0f, model.maxValue);
-    const float barsBottom = geom.barsBottom;
-    const float scale = bars.scale;
-    const float plotLeftPx = geom.plotLeft * scale;
 
-    // Range backdrop spans exactly the bars of [rangeL, rangeR].
-    const int rangeL = std::clamp(model.rangeL, 0, n - 1);
-    const int rangeR = std::clamp(model.rangeR, rangeL, n - 1);
-    const float rangeX0 = bars.LeftLogical(rangeL);
-    const float rangeX1 = bars.RightLogical(rangeR);
-    const RectF rangeRect(rangeX0, geom.laneTop, std::max(2.0f, rangeX1 - rangeX0),
-                          barsBottom + 4.0f - geom.laneTop);
-    if (rangeL != 0 || rangeR != n - 1) {
-        // Opaque tinted rectangle (no alpha blending over the full plot area).
-        SolidBrush rangeBrush(Rgb(0x14203A));
-        g.FillRectangle(&rangeBrush, rangeRect);
+    const ChartScene scene = BuildChartScene(model, card, ctx.dpiScale);
+    RenderChartLayer(ctx, scene);
+
+    for (const ChartAxisLabel& label : scene.axisLabels) {
+        DrawTextInRect(g, label.text, fonts.axis, label.rect, Rgb(0x677999), StringAlignmentFar,
+                       StringAlignmentCenter);
     }
-    if (rangeRect.Width > 18.0f) {
-        FillRoundedRect(g, RectF(rangeRect.X + 7.0f, rangeRect.Y, rangeRect.Width - 14.0f, 2.0f), 1.0f,
-                        Rgb(pal::Accent, 82));
-    }
-
-    // Grid and y-axis labels. Axis-aligned rules are drawn as filled rectangles:
-    // GDI+ anti-aliased pens are an order of magnitude slower for long lines.
-    std::wstring lastLabelText;
-    const float plotWidth = geom.plotRight - geom.plotLeft;
-    for (int k = 0; k <= 4; ++k) {
-        const float frac = static_cast<float>(k) / 4.0f;
-        const float y = barsBottom - geom.maxBarHeight * frac;
-        if (k > 0) {
-            SolidBrush gridBrush(Rgb(0x1B2840));
-            g.FillRectangle(&gridBrush, geom.plotLeft, y, plotWidth, 1.0f);
-        }
-        const long long tickValue = std::llround(static_cast<double>(maxValue) * frac);
-        const std::wstring label = std::to_wstring(tickValue);
-        if (label != lastLabelText) {
-            DrawTextInRect(g, label, fonts.axis, RectF(geom.plotLeft - 50.0f, y - 9.0f, 40.0f, 18.0f),
-                           Rgb(0x677999), StringAlignmentFar, StringAlignmentCenter);
-            lastLabelText = label;
-        }
-    }
-
-    // Bars use a constant integer pitch: barWPx (constant width) + bars.gapPx
-    // (constant gap). The whole pattern is centred in the plot area, so bars
-    // and gaps stay strictly uniform even at N = 200.
-    const float eased = model.easedProgress;
-    const int bottomPx = static_cast<int>(std::lround(barsBottom * scale));
-    const int baselineHeight = std::max(1, static_cast<int>(std::lround(1.2f * scale)));
-    const int barWPx = bars.barPx;
-    const int maxHeightPx = std::max(2, bottomPx - static_cast<int>(std::lround(geom.barTopLimit * scale)));
-    const bool roundedBars = (model.cornerStyle == BarCornerStyle::Rounded) && !bars.dense;
-    const int radiusPx = roundedBars && barWPx >= 3
-                             ? std::clamp(static_cast<int>(std::lround(std::min(bars.BarWidthLogical() * 0.36f, 3.6f) * scale)),
-                                          1, barWPx / 2)
-                             : 0;
-    const int bandPx = radiusPx > 0
-                           ? std::min(radiusPx, std::max(1, static_cast<int>(std::lround(2.5f * scale))))
-                           : 0;
-
-    // Pre-bake every palette colour used during playback so first appearance
-    // of a highlight / sorted bar never triggers a one-off sprite creation
-    // hitch in the middle of the animation.
-    if (roundedBars && radiusPx > 0) {
-        static const unsigned kTopColors[] = {
-            pal::BarBlueTop, pal::BarTealTop, pal::BarDimTop, 0xFFD166, 0xFF9F5A,
-            0x5FDBFF,        0xD6A2FF,       0x5DE795,       pal::BarWrongTop,
-        };
-        static const unsigned kBottomColors[] = {
-            pal::BarBlueBottom, pal::BarTealBottom, pal::BarDimBottom,
-        };
-        for (int c = 0; c < static_cast<int>(sizeof(kTopColors) / sizeof(kTopColors[0])); ++c) {
-            const Color top = Rgb(kTopColors[c]);
-            const Color bottom = c < 3 ? Rgb(kBottomColors[c]) : Darken(top, 0.24f);
-            const Color body = Mix(top, bottom, 0.42f);
-            const Color cap = Lighten(body, 0.20f);
-            EnsureSprite(barWPx, radiusPx, bandPx, body, cap, false);
-            EnsureSprite(barWPx, radiusPx, bandPx, body, cap, true);
-        }
-    }
-
-    // Batch pixel rectangles by fill colour and paint them with FillRectangles():
-    // one GDI+ call per colour instead of two FillRectangle calls per bar.
-    struct RectBatch {
-        Color color;
-        std::vector<Rect> rects;
-    };
-    std::vector<RectBatch> bodyBatches;
-    std::vector<RectBatch> capBatches;
-    bodyBatches.reserve(24);
-    capBatches.reserve(8);
-    const bool thinBars = bars.barPx <= 2;
-    auto addRect = [](std::vector<RectBatch>& batches, const Color& color, const Rect& rect) {
-        for (RectBatch& batch : batches) {
-            if (batch.color.GetValue() == color.GetValue()) {
-                batch.rects.push_back(rect);
-                return;
-            }
-        }
-        RectBatch batch;
-        batch.color = color;
-        batch.rects.reserve(64);
-        batch.rects.push_back(rect);
-        batches.push_back(std::move(batch));
-    };
-
-    struct ValueLabel {
-        RectF rect;
-        Color color;
-        std::wstring text;
-    };
-    std::vector<ValueLabel> valueLabels;
-    if (geom.showValues) valueLabels.reserve(static_cast<std::size_t>(n));
-
-    // Rounded style: the top `radiusPx` rows are drawn from cached rounded
-    // sprites (per colour), while the body below is filled as a plain rectangle.
-    struct SpriteDraw {
-        int left;
-        int top;
-        int height;
-        Color body;
-        bool hasBand;
-    };
-    std::vector<SpriteDraw> spriteDraws;
-    if (roundedBars && radiusPx > 0) spriteDraws.reserve(static_cast<std::size_t>(n));
-
-    for (int i = 0; i < n; ++i) {
-        float value = 0.0f;
-        if (model.animFrom && model.animTo && i < static_cast<int>(model.animFrom->size()) &&
-            i < static_cast<int>(model.animTo->size())) {
-            const float from = (*model.animFrom)[static_cast<std::size_t>(i)];
-            const float to = (*model.animTo)[static_cast<std::size_t>(i)];
-            value = from + (to - from) * eased;
-        } else if (model.data) {
-            value = static_cast<float>((*model.data)[static_cast<std::size_t>(i)]);
-        }
-        value = std::max(0.0f, value);
-
-        Color topColor;
-        Color bottomColor;
-        const bool highlighted = HighlightForIndex(model, i, topColor, bottomColor);
-        const bool inRange = (i >= rangeL && i <= rangeR);
-        const unsigned char verifyMark = (model.verifyMarks && i < static_cast<int>(model.verifyMarks->size()))
-                                             ? (*model.verifyMarks)[static_cast<std::size_t>(i)]
-                                             : 0;
-        const bool verified = verifyMark != 0;
-        if (!highlighted) {
-            if (verifyMark == 2) {
-                topColor = Rgb(pal::BarWrongTop);
-                bottomColor = Rgb(pal::BarWrongBottom);
-            } else if (verifyMark == 1) {
-                topColor = Rgb(pal::BarTealTop);
-                bottomColor = Rgb(pal::BarTealBottom);
-            } else if (inRange) {
-                topColor = Rgb(pal::BarBlueTop);
-                bottomColor = Rgb(pal::BarBlueBottom);
-            } else {
-                topColor = Rgb(pal::BarDimTop);
-                bottomColor = Rgb(pal::BarDimBottom);
-            }
-        }
-
-        float height = (value / maxValue) * geom.maxBarHeight;
-        // Low-density charts keep a comfortable 3px minimum so short bars stay
-        // legible. Thin bars (1-2px columns, e.g. N = 500 / 1000) use a single
-        // device pixel instead so small values do not form a flat plateau.
-        const float minHeightLogical =
-            thinBars ? (value > 0.0f ? 1.0f / scale : 0.0f)
-                     : (value > 0.0f ? 3.0f : 1.5f);
-        height = std::clamp(height, minHeightLogical, geom.maxBarHeight);
-        const int minHeightPx = thinBars ? 0 : 2;
-        const float exactHeightPx =
-            std::clamp(height * scale, static_cast<float>(minHeightPx), static_cast<float>(maxHeightPx));
-        const int heightPx =
-            std::clamp(static_cast<int>(std::lround(exactHeightPx)), minHeightPx, maxHeightPx);
-        const int barTopPx = bottomPx - heightPx;
-        const int leftPx = static_cast<int>(bars.LeftPx(i));
-        int drawBarWidthPx = barWPx;
-        if (bars.dense) {
-            const int rightPx = static_cast<int>(bars.RightPx(i));
-            drawBarWidthPx = std::max(1, rightPx - leftPx);
-        }
-
-        const Color body = Mix(topColor, bottomColor, 0.42f);
-        if (roundedBars && radiusPx > 0) {
-            const int cornerH = std::min(radiusPx, heightPx);
-            if (heightPx > cornerH) {
-                addRect(bodyBatches, body, Rect(leftPx, barTopPx + cornerH, drawBarWidthPx, heightPx - cornerH));
-            }
-            const bool hasBand = (heightPx > radiusPx + 3);
-            spriteDraws.push_back(SpriteDraw{leftPx, barTopPx, cornerH, body, hasBand});
-        } else if (thinBars) {
-            // Cheap anti-aliasing without per-frame GDI+ paths: draw the full
-            // pixel rows as opaque rectangles and blend the fractional top row
-            // using one of four quantized alpha levels. All rectangles are
-            // batched into a few FillRectangles() calls.
-            const int fullPx = static_cast<int>(std::floor(exactHeightPx + 0.0001f));
-            const float frac = exactHeightPx - static_cast<float>(fullPx);
-            if (fullPx > 0) {
-                addRect(bodyBatches, body, Rect(leftPx, bottomPx - fullPx, drawBarWidthPx, fullPx));
-            }
-            const int level = static_cast<int>(std::lround(frac * 4.0f));
-            if (level > 0 && fullPx < maxHeightPx) {
-                const unsigned char alpha =
-                    static_cast<unsigned char>(std::min(255, level * 255 / 4));
-                const Color partial(alpha, body.GetR(), body.GetG(), body.GetB());
-                addRect(bodyBatches, partial,
-                        Rect(leftPx, bottomPx - fullPx - 1, drawBarWidthPx, 1));
-            }
-        } else {
-            addRect(bodyBatches, body, Rect(leftPx, barTopPx, drawBarWidthPx, heightPx));
-            if (heightPx > 9) {
-                const int capPx = std::clamp(
-                    static_cast<int>(std::lround(std::min(3.0f, height * 0.3f) * scale)), 1,
-                    std::min(5, heightPx));
-                addRect(capBatches, Lighten(body, 0.2f), Rect(leftPx, barTopPx, drawBarWidthPx, capPx));
-            }
-        }
-
-        if (geom.showValues) {
-            const Color labelColor = highlighted ? Lighten(topColor, 0.15f)
-                                     : verifyMark == 2 ? Rgb(0xFFB9B9)
-                                     : verified ? Rgb(0x9CEEE5)
-                                     : inRange ? Rgb(0xBACAE5)
-                                               : Rgb(0x5C6D8D);
-            const float centerLogical = bars.CenterLogical(i);
-            valueLabels.push_back(ValueLabel{
-                RectF(centerLogical - 20.0f, static_cast<float>(barTopPx) / scale - 18.0f, 40.0f, 15.0f),
-                labelColor, std::to_wstring(static_cast<long long>(std::llround(value)))});
-        }
-    }
-
-    // Draw the bars in device pixels (identity transform) so GDI+ integer
-    // rectangle filling is exact on every DPI scale. Smoothing is disabled as
-    // axis-aligned opaque rectangles do not need antialiasing.
-    {
-        const GraphicsState barState = g.Save();
-        g.ResetTransform();
-        g.SetPageUnit(UnitPixel);
-        const SmoothingMode savedSmoothing = g.GetSmoothingMode();
-        g.SetSmoothingMode(SmoothingModeNone);
-        for (const RectBatch& batch : bodyBatches) {
-            SolidBrush brush(batch.color);
-            g.FillRectangles(&brush, batch.rects.data(), static_cast<INT>(batch.rects.size()));
-        }
-        for (const RectBatch& batch : capBatches) {
-            SolidBrush brush(batch.color);
-            g.FillRectangles(&brush, batch.rects.data(), static_cast<INT>(batch.rects.size()));
-        }
-        // Baseline in device pixels, aligned with the snapped bar bottoms.
-        SolidBrush baseBrush(Rgb(0x2E4062));
-        g.FillRectangle(&baseBrush, Rect(static_cast<int>(std::floor(plotLeftPx)), bottomPx,
-                                         static_cast<int>(std::ceil(plotWidth * scale)), baselineHeight));
-        g.SetSmoothingMode(savedSmoothing);
-        g.Restore(barState);
-    }
-
-    // Composite cached rounded top strips over the body rectangles.
-    if (!spriteDraws.empty()) {
-        struct ResolvedSprite {
-            const CornerSprite* sprite;
-            int left;
-            int top;
-            int height;
-        };
-        std::vector<ResolvedSprite> resolved;
-        resolved.reserve(spriteDraws.size());
-        for (const SpriteDraw& draw : spriteDraws) {
-            const CornerSprite* sprite = EnsureSprite(barWPx, radiusPx, bandPx, draw.body,
-                                                       Lighten(draw.body, 0.2f), draw.hasBand);
-            if (sprite && sprite->dc) resolved.push_back(ResolvedSprite{sprite, draw.left, draw.top, draw.height});
-        }
-        if (!resolved.empty()) {
-            HDC target = g.GetHDC();
-            if (target) {
-                BLENDFUNCTION blend{};
-                blend.BlendOp = AC_SRC_OVER;
-                blend.SourceConstantAlpha = 255;
-                blend.AlphaFormat = AC_SRC_ALPHA;
-                for (const ResolvedSprite& entry : resolved) {
-                    AlphaBlend(target, entry.left, entry.top, entry.sprite->width, entry.height, entry.sprite->dc,
-                               0, 0, entry.sprite->width, entry.height, blend);
-                }
-                g.ReleaseHDC(target);
-            }
-        }
-    }
-
-    for (const ValueLabel& label : valueLabels) {
+    for (const ChartValueLabel& label : scene.valueLabels) {
         DrawTextInRect(g, label.text, fonts.valueLabel, label.rect, label.color, StringAlignmentCenter,
                        StringAlignmentCenter);
     }
-
-    // Highlight markers in the top lane, over the snapped bar centres.
-    if (model.hasActiveStep) {
-        const int indices[2] = {model.activeStep.i, model.activeStep.j};
-        int drawn[2] = {-1, -1};
-        int drawnCount = 0;
-        for (int k = 0; k < 2; ++k) {
-            const int idx = indices[k];
-            if (idx < 0 || idx >= n) continue;
-            Color topColor, bottomColor;
-            if (!HighlightForIndex(model, idx, topColor, bottomColor)) continue;
-            bool duplicate = false;
-            for (int d = 0; d < drawnCount; ++d) duplicate = duplicate || (drawn[d] == idx);
-            if (duplicate) continue;
-            drawn[drawnCount++] = idx;
-            FillTriangleDown(g, bars.CenterLogical(idx), geom.laneTop + 2.0f, 4.6f, 9.5f, topColor);
-        }
-    }
-
-    // Index ruler.
-    const int candidates[] = {1, 2, 4, 5, 8, 10, 16, 20, 25, 40, 50, 100};
-    int tickStep = 100;
-    for (int c : candidates) {
-        if (bars.StepLogical() * static_cast<float>(c) >= 30.0f) {
-            tickStep = c;
-            break;
-        }
-    }
-    std::vector<int> ticks;
-    for (int i = 0; i < n; i += tickStep) ticks.push_back(i);
-    if (ticks.empty() || ticks.back() != n - 1) {
-        const int last = ticks.empty() ? 0 : ticks.back();
-        if (static_cast<float>(n - 1 - last) * bars.StepLogical() >= 27.0f) ticks.push_back(n - 1);
-    }
-    for (int idx : ticks) {
-        const float cx = bars.CenterLogical(idx);
-        Color c = (idx >= rangeL && idx <= rangeR) ? Rgb(0x8EA4CD) : Rgb(0x536584);
-        if (model.hasActiveStep && (idx == model.activeStep.i || idx == model.activeStep.j)) {
-            c = Lighten(model.opColor, 0.1f);
-        }
-        DrawTextInRect(g, std::to_wstring(idx), fonts.axis, RectF(cx - 18.0f, barsBottom + 7.0f, 36.0f, 16.0f),
-                       c, StringAlignmentCenter, StringAlignmentNear);
-    }
-
-    // Tick marks drawn on the device-pixel grid (crisp 1px vertical strokes).
-    {
-        const GraphicsState tickState = g.Save();
-        g.ResetTransform();
-        g.SetPageUnit(UnitPixel);
-        const SmoothingMode savedSmoothing = g.GetSmoothingMode();
-        g.SetSmoothingMode(SmoothingModeNone);
-        SolidBrush tickBrush(Rgb(0x2E4062));
-        const int tickTop = bottomPx + baselineHeight + static_cast<int>(std::lround(2.0f * scale));
-        const int tickHeight = std::max(2, static_cast<int>(std::lround(3.0f * scale)));
-        for (int idx : ticks) {
-            const int xPx = static_cast<int>(std::lround(bars.CenterXPx(idx)));
-            g.FillRectangle(&tickBrush, Rect(xPx, tickTop, 1, tickHeight));
-        }
-        g.SetSmoothingMode(savedSmoothing);
-        g.Restore(tickState);
+    for (const ChartIndexTick& tick : scene.indexTicks) {
+        DrawTextInRect(g, std::to_wstring(tick.index), fonts.axis, tick.rect, tick.color, StringAlignmentCenter,
+                       StringAlignmentNear);
     }
 }
 

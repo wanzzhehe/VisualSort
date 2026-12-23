@@ -1,16 +1,24 @@
 #pragma once
 
 #include <chrono>
-#include <deque>
+#include <memory>
 
 #include "ui/core/panel.h"
 #include "ui/widgets/chip.h"
 
 namespace vs::ui {
 
+class VulkanChartRenderer;
+struct ChartScene;
+
 // Bar-chart panel: renders array members, range backdrop, highlights, values,
 // grid, index ruler, legend, the current-operation strip and the bar corner
 // style toggle (rounded / square).
+//
+// The animation-heavy plot layer (bars, grid, range backdrop, markers, tick
+// marks) is described by BuildChartScene() and rendered by the off-screen
+// Vulkan backend; text, chips and the header controls stay on GDI+. If Vulkan
+// is unavailable the same primitive list is drawn with a GDI+ fallback.
 class ChartPanel : public Panel {
 public:
     ChartPanel();
@@ -32,28 +40,16 @@ protected:
     void RenderContent(const UiRenderContext& ctx) const override;
 
 private:
+    void RenderChartLayer(const UiRenderContext& ctx, const ChartScene& scene) const;
+
     ChipWidget roundedCornerButton_{ChipWidget::Style::Segment};
     ChipWidget squareCornerButton_{ChipWidget::Style::Segment};
 
-    struct CornerSprite {
-        HDC dc = nullptr;
-        HBITMAP bitmap = nullptr;
-        HGDIOBJ oldBitmap = nullptr;
-        int width = 0;
-        int height = 0;
-        unsigned bodyArgb = 0;
-        bool hasBand = false;
-    };
-
-    void ReleaseSprites() const;
-    const CornerSprite* EnsureSprite(int barWidth, int radius, int band, const Gdiplus::Color& body,
-                                     const Gdiplus::Color& cap, bool hasBand) const;
-
-    // deque keeps element addresses stable when new colour sprites are appended.
-    mutable std::deque<CornerSprite> sprites_;
-    mutable int spriteBarWidth_ = 0;
-    mutable int spriteRadius_ = 0;
-    mutable int spriteBand_ = 0;
+    // Off-screen Vulkan plot renderer, created lazily on the first frame.
+    // Reset after an initialization/runtime failure so the GDI+ fallback is
+    // used for the rest of the process lifetime.
+    mutable std::unique_ptr<VulkanChartRenderer> vulkan_;
+    mutable bool vulkanInitAttempted_ = false;
 
     // Last drawn header chip rectangles, used for stable hover hit-testing when
     // the metadata chips collapse to dots or expand on hover. stickyChipHit_

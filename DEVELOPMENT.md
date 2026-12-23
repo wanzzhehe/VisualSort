@@ -4,6 +4,14 @@
 
 ## 开发记录
 
+### 播放动画面板（ChartPanel）Vulkan 离屏渲染重构（分支 `feature/vulkan-chart-panel`）
+- 将播放排序动画的图表面板拆分为“场景构建 + 双后端渲染”：新增 `ui/core/chart_primitives.h` 与 `ui/panels/chart_scene.*`，`BuildChartScene` 只做纯计算，把范围底衬 / 强调条、网格线、柱体（圆角顶 + 高亮帽带 / 细柱小数高度 / 方角柱）、基线、高亮三角标记与刻度线转为卡片局部像素坐标的 `ChartPrimitive` 列表，并输出坐标轴 / 数值 / 下标刻度文字标签；不依赖 Graphics 或设备，便于单元测试复用。
+- 新增 `ui/vulkan/chart_renderer.*`：运行时通过 `LoadLibraryW("vulkan-1.dll")` + `VK_NO_PROTOTYPES` 动态加载 Vulkan，无链接依赖。初始化 instance / 选择独立或集成 GPU / 创建逻辑设备、命令池、渲染通道与图形管线；每帧把所有图元写入 host-visible 实例缓冲，以一次实例化绘制（4 顶点 quad + 每图元 `rect / radii / color / capColor`）渲染到 `B8G8R8A8_UNORM` 离屏图像，渲染后拷贝到 staging buffer 读回，再通过预乘 DIB + `AlphaBlend` 合成为卡片内容上的一层。
+- 着色器（`ui/vulkan/shaders/chart.{vert,frag}`）在片元阶段用有符号距离场绘制带独立顶部 / 底部圆角的矩形（覆盖圆角柱、细柱小数高度抗锯齿与高亮帽带）及向下的三角标记；预乘输出配合 `ONE / ONE_MINUS_SRC_ALPHA` 混合。SPIR-V 由 `tools/build_shaders.py`（`glslc --target-env=vulkan1.0`）编译并内嵌到 `ui/vulkan/chart_shaders.h`，运行时无需 shader 编译器或外部文件。
+- 面板主体（卡片背景、标题、元信息胶囊、图例、徽章、操作条、状态文字与数值 / 坐标文字、圆角 / 方角切换按钮）仍由 GDI+ 绘制；仅排序动画中随帧变化的绘图区交给 Vulkan。初始化失败或运行出错时自动回退到 `RenderSceneGdi`（按同一图元列表用 GDI+ 绘制），并删除旧的 `CornerSprite` 贴图缓存与柱体矩形批处理代码。`VISUALSORT_VULKAN=0` 可强制回退以便对比排查；Vulkan 不可用时初始化会通过 `OutputDebugString` 输出原因。
+- 构建系统新增 `cmake/Vulkan.cmake` 与 `VISUALSORT_ENABLE_VULKAN`（默认 `ON`）：`check_include_file_cxx(vulkan/vulkan.h)` 探测头文件（支持 `VULKAN_SDK`），找到时定义 `VISUALSORT_HAS_VULKAN=1`；未找到时编译桩实现并继续使用 GDI+ 回退。`VisualSort.exe` 仍为单文件、静态链接的 MinGW 运行时，不新增 DLL 链接依赖。
+- 新增 `tests/ui/test_chart_scene.cpp`（`ui.chart_scene`），覆盖像素坐标换算与标签数量、圆角柱 / 高亮帽带、范围底衬与强调条、活动步骤三角标记与重复下标去重、校验颜色、方角风格、N = 400 密集细柱小数高度以及空数据。验证：MSYS2 UCRT64 构建无警告，测试 4000 / 4000 全部通过；实机（RTX 4070 SUPER，`vulkan-1.dll` + `nvoglv64.dll` 已加载）截图确认初始 / 播放中 / 校验完成状态、圆角与方角、N = 1000 细柱渲染正常，`VISUALSORT_VULKAN=0` 回退路径截图一致。
+
 ### 收紧界面左右与底部外边距
 - `AppLayout::Compute` 中外边距 `margin` 由 `18` 缩小为 `10` 逻辑像素：统计卡片 / 图表 / 播放条 / 侧栏卡片距窗口左、右、下边界更紧凑，主列与侧栏相应增宽。
 - 顶栏同步对齐：`HeaderPanel` 的 Logo 左移至 `x = 10`、标题与副标题同步左移 8 像素，底部分割线延伸为 `x = 10 .. viewWidth - 10`；顶栏右侧控件与窗口按钮位置不受影响。
@@ -203,6 +211,7 @@ VisualSort/
 ├─ CMakeLists.txt                 顶层：include 两个 CMake 模块、add_subdirectory(src / tests)
 ├─ cmake/
 │  ├─ QuickJS.cmake               QuickJS 集成（独立 CMake 文件，仅配置 quickjs target）
+│  ├─ Vulkan.cmake                可选 Vulkan 头文件探测与 VISUALSORT_HAS_VULKAN 开关
 │  └─ CompilerOptions.cmake       通过 target_compile_features/definitions/options 配置第一方 target
 ├─ src/
 │  ├─ CMakeLists.txt              VisualSort 可执行文件
@@ -227,11 +236,12 @@ VisualSort/
 │  ├─ javascript/                 QuickJS 集成层：JS 排序运行器、JS 生成器运行器、预设
 │  ├─ audio/                      WinMM waveOut 音符合成器（支持音量）
 │  └─ ui/                         自绘 UI 组件树
-│     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、chart_metrics、numeric_ranges、theme、gdi_utils
+│     ├─ core/                    基础与继承根：UiComponent、Panel、UiRenderContext、UiLayout、UiModel、chart_metrics、chart_primitives、numeric_ranges、theme、gdi_utils
 │     ├─ widgets/                 通用控件：ButtonWidget、ChipWidget / SwitchChipWidget / SoundToggleWidget、WindowButtonWidget、DropdownWidget、SliderWidget、NumFieldWidget、StatCardWidget、icons
-│     ├─ panels/                  功能面板：Background / Header / Stats / Chart / Playback / Data / Script
+│     ├─ panels/                  功能面板：Background / Header / Stats / Chart（chart_scene 场景构建）/ Playback / Data / Script
 │     ├─ overlays/                浮层：DebugPopup、Tooltip、VolumePopup
 │     ├─ editor/                  CodeEditor（继承 UiComponent）
+│     ├─ vulkan/                  ChartPanel 的 Vulkan 离屏渲染后端（chart_renderer、GLSL / SPIR-V 着色器）
 │     └─ CMakeLists.txt
 ├─ third_party/quickjs/           QuickJS-ng 0.10.1（MIT）
 ├─ examples/
@@ -244,9 +254,9 @@ VisualSort/
 │  ├─ sorting/                    test_recorder.cpp、test_builtin_algorithms.cpp
 │  ├─ data/                       test_distributions.cpp
 │  ├─ scripting/                  test_js_sort.cpp、test_js_generator.cpp
-│  └─ ui/                         test_ui_numeric.cpp、test_button_widget.cpp
+│  ├─ ui/                         test_ui_numeric.cpp、test_button_widget.cpp、test_chart_scene.cpp
 ├─ resources/                     图标、DPI 清单、资源脚本
-├─ tools/                         图标生成与 UI 自动化辅助脚本（PowerShell 7 / pwsh，开发用）
+├─ tools/                         图标生成、shader 编译与 UI 自动化辅助脚本（Python / PowerShell 7 / pwsh，开发用）
 └─ docs/                          README 截图
 ```
 
@@ -257,7 +267,7 @@ VisualSort/
 ```
 UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitButton / UpdateButtons）
 ├─ Panel（圆角卡片背景缓存 + AlphaBlend；子类只实现 RenderContent）
-│  ├─ ChartPanel            柱状图、图例、操作条、刻度
+│  ├─ ChartPanel             柱状图、图例、操作条、刻度（chart_scene 图元经 Vulkan 离屏渲染，失败回退 GDI+）
 │  ├─ PlaybackPanel         播放按钮、步数、速度滑块/输入框、进度线
 │  ├─ DataPanel             规模滑块/输入框、分布下拉、数值/范围字段
 │  ├─ ScriptPanel           内置算法档案 / JS 排序 / JS 生成器三个标签页（持有两个 CodeEditor 与全部控件）
@@ -280,14 +290,14 @@ UiComponent（核心基类：bounds、SetBounds、Render(ctx)、AddButton / HitB
    └─ StatCardWidget（见上）
 ```
 
-- `ui/core/` 只包含基础抽象与数据（`UiComponent`、`Panel`、`UiRenderContext`、`UiLayout`、`UiModel`、`ui_types`、`theme`、`gdi_utils`），不依赖 App 或排序实现。
+- `ui/core/` 只包含基础抽象与数据（`UiComponent`、`Panel`、`UiRenderContext`、`UiLayout`、`UiModel`、`ui_types`、`chart_primitives`、`theme`、`gdi_utils`），不依赖 App 或排序实现。
 - 每个面板 / 浮层 / 控件在独立文件中实现，功能模块一目了然；`app/app_render.cpp` 仅剩视图模型组装与组件调用，`app.cpp` 原单体控制器已按布局 / 动作 / 播放 / 输入拆分为多个实现文件。
 - 按钮与下拉类控件由组件自身持有回调、内容与交互状态：面板持有常驻控件成员并在 `Update(ctx)`（非 const，渲染前调用）中同步几何、可见性、选中 / 展开状态、标签与数值模型；鼠标命中由 `UiComponent::HitButton` 按注册顺序返回控件指针，`App` 只负责按下 / 释放 / 键盘转发与设置捕获，不再维护 `ButtonId` / `DropdownId` 或 id → 动作表。`DropdownWidget` 自持项表、弹层几何与列表绘制，`CodeEditor` 通过 `OnTextChanged` 自报文本修改。数值范围规则（数值上下限、L/R 范围、数据规模与速度、滑块映射）统一收敛在 `ui/core/numeric_ranges.h`。
 - App 通过组合持有功能模块而非堆积状态：`VolumeControl` 封装音效浮层的全部状态（开关、拖拽、滚轮、几何、小区域 underlay 缓存与覆盖层绘制）；`AppLayout` 封装全部控件矩形与布局计算；`FieldEditor` 封装 8 个数值字段的显示文本、编辑缓冲与输入解析；`AudioEngine` 负责音频输出，`UiComponent` 树负责绘制、按钮 / 下拉交互与编辑器输入，`App` 只做协调与转发。
 
 ## CMake 组织
 
-- `CMakeLists.txt` 只负责工程定义、include `cmake/QuickJS.cmake` 与 `cmake/CompilerOptions.cmake`、调用 `visualsort_add_quickjs()` 并 `add_subdirectory(src / tests)`。
+- `CMakeLists.txt` 只负责工程定义、include `cmake/QuickJS.cmake` / `cmake/CompilerOptions.cmake` / `cmake/Vulkan.cmake`、调用 `visualsort_add_quickjs()` 并 `add_subdirectory(src / tests)`。
 - **QuickJS 集成全部位于 `cmake/QuickJS.cmake`**：源文件、include 路径、C11、宏与编译选项都通过 `target_include_directories / target_compile_features / target_compile_definitions / target_compile_options` 绑定到 `quickjs` target。
 - 所有第一方 target 通过 `cmake/CompilerOptions.cmake` 中的 `visualsort_configure_target()` 使用 `target_compile_features`、`target_compile_definitions`、`target_compile_options`、`target_link_options` 配置，不使用全局 `add_definitions`、`add_compile_options` 或 `CMAKE_CXX_FLAGS` 直接 `set`。
 - 每个模块目录自带 `CMakeLists.txt`：`common / sorting / data / javascript / ui / audio / app` 各自产生静态库，`VisualSort` 可执行文件位于构建根目录。

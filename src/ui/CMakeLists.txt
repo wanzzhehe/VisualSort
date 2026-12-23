@@ -20,12 +20,14 @@ add_library(visualsort_ui STATIC
     panels/header_panel.cpp
     panels/stats_panel.cpp
     panels/chart_panel.cpp
+    panels/chart_scene.cpp
     panels/playback_panel.cpp
     panels/data_panel.cpp
     panels/script_panel.cpp
     overlays/debug_popup.cpp
     overlays/tooltip.cpp
     overlays/volume_popup.cpp
+    vulkan/chart_renderer.cpp
 )
 target_include_directories(visualsort_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(visualsort_ui PUBLIC
@@ -33,6 +35,8 @@ target_link_libraries(visualsort_ui PUBLIC
     visualsort_common
 )
 # GetAlgoInfo() is referenced by ScriptPanel's built-in algorithm profile.
-# msimg32 provides AlphaBlend for cached card backgrounds.
+# msimg32 provides AlphaBlend for cached card backgrounds and the Vulkan
+# chart renderer's off-screen composite.
 target_link_libraries(visualsort_ui PRIVATE visualsort_sorting msimg32)
 visualsort_configure_target(visualsort_ui)
+visualsort_enable_vulkan(visualsort_ui)

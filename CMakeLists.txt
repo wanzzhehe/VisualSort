@@ -8,11 +8,13 @@ endif()
 
 option(VISUALSORT_BUILD_TESTS "Build the self tests" ON)
 option(VISUALSORT_ENABLE_TRACE "Build frame timing and custom generator data trace support" OFF)
+option(VISUALSORT_ENABLE_VULKAN "Use the optional Vulkan off-screen chart renderer (needs Vulkan headers)" ON)
 
 # Compiler / linker settings live in dedicated modules and are applied through
 # target_* interfaces (no global flags or macros).
 include(cmake/QuickJS.cmake)
 include(cmake/CompilerOptions.cmake)
+include(cmake/Vulkan.cmake)
 
 # QuickJS is integrated by its own CMake module.
 visualsort_add_quickjs()
