@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "config.h"
 #include "data/data_generator.h"
 #include "sorting/sort_engine.h"
 #include "support/test_harness.h"
@@ -16,8 +17,9 @@ namespace {
 void TestBuiltinDistributions() {
     VSTEST_SECTION("All built-in distributions respect size and value range");
     std::mt19937 rng(12345);
+    const int sizes[] = {kMinSize, std::min(33, kMaxSize), std::min(200, kMaxSize), kMaxSize};
     for (int d = 0; d < kDistributionCount; ++d) {
-        for (int n : {8, 33, 200, 1000}) {
+        for (int n : sizes) {
             DataConfig cfg;
             cfg.size = n;
             cfg.valueMin = 10;
@@ -32,10 +34,10 @@ void TestBuiltinDistributions() {
         VSTEST_CHECK(DistributionName(static_cast<Distribution>(d)) != nullptr);
     }
     VSTEST_CHECK(kDistributionCount == 8);
-    VSTEST_CHECK(kMaxSize == 1000);
+    VSTEST_CHECK(kMaxSize == VISUALSORT_CONFIG_MAX_DATA_SIZE);
     {
         DataConfig oversized;
-        oversized.size = 5000;
+        oversized.size = kMaxSize + 5000;
         const auto clamped = GenerateData(oversized, rng);
         VSTEST_CHECK(static_cast<int>(clamped.size()) == kMaxSize);
     }

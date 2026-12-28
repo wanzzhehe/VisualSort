@@ -1,7 +1,9 @@
 // UI module tests: numeric input ranges, clamping and slider mappings.
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
+#include "config.h"
 #include "support/test_harness.h"
 #include "ui/core/chart_metrics.h"
 #include "ui/core/numeric_ranges.h"
@@ -90,51 +92,62 @@ void TestIndexRangeFields() {
 }
 
 void TestSizeAndRangeResize() {
-    VSTEST_SECTION("Data size clamps to [8, 1000] and resizes the sort range");
-    VSTEST_CHECK(kMaxSize == 1000);
+    VSTEST_SECTION("Data size clamps to configured range and resizes the sort range");
+    VSTEST_CHECK(kMaxSize == VISUALSORT_CONFIG_MAX_DATA_SIZE);
     VSTEST_CHECK(ClampSize(-100) == kMinSize);
-    VSTEST_CHECK(ClampSize(7) == kMinSize);
-    VSTEST_CHECK(ClampSize(8) == kMinSize);
-    VSTEST_CHECK(ClampSize(120) == 120);
-    VSTEST_CHECK(ClampSize(999) == 999);
-    VSTEST_CHECK(ClampSize(1000) == kMaxSize);
-    VSTEST_CHECK(ClampSize(1001) == kMaxSize);
-    VSTEST_CHECK(ClampSize(5000) == kMaxSize);
+    VSTEST_CHECK(ClampSize(kMinSize - 1) == kMinSize);
+    VSTEST_CHECK(ClampSize(kMinSize) == kMinSize);
+    const int midSize = std::min(120, kMaxSize);
+    VSTEST_CHECK(ClampSize(midSize) == midSize);
+    const int belowMax = std::max(kMinSize, kMaxSize - 1);
+    VSTEST_CHECK(ClampSize(belowMax) == belowMax);
+    VSTEST_CHECK(ClampSize(kMaxSize) == kMaxSize);
+    VSTEST_CHECK(ClampSize(kMaxSize + 1) == kMaxSize);
+    VSTEST_CHECK(ClampSize(kMaxSize + 5000) == kMaxSize);
 
     int rangeL = 0;
-    int rangeR = 47;
-    ResizeRange(48, 120, rangeL, rangeR);
-    VSTEST_CHECK(rangeL == 0 && rangeR == 119);
-    ResizeRange(120, 8, rangeL, rangeR);
-    VSTEST_CHECK(rangeL == 0 && rangeR == 7);
+    int rangeR = std::min(48, kMaxSize) - 1;
+    const int baseSize = static_cast<int>(rangeR) + 1;
+    ResizeRange(baseSize, kMinSize, rangeL, rangeR);
+    VSTEST_CHECK(rangeL == 0 && rangeR == kMinSize - 1);
 
-    // Partial ranges stay unchanged when they still fit.
-    rangeL = 5;
-    rangeR = 20;
-    ResizeRange(48, 120, rangeL, rangeR);
-    VSTEST_CHECK(rangeL == 5 && rangeR == 20);
+    if (kMaxSize >= 120) {
+        rangeL = 0;
+        rangeR = 47;
+        ResizeRange(48, 120, rangeL, rangeR);
+        VSTEST_CHECK(rangeL == 0 && rangeR == 119);
+        ResizeRange(120, 8, rangeL, rangeR);
+        VSTEST_CHECK(rangeL == 0 && rangeR == 7);
 
-    // Partial ranges are clamped to the new upper bound.
-    rangeL = 10;
-    rangeR = 20;
-    ResizeRange(48, 16, rangeL, rangeR);
-    VSTEST_CHECK(rangeL == 10 && rangeR == 15);
+        // Partial ranges stay unchanged when they still fit.
+        rangeL = 5;
+        rangeR = 20;
+        ResizeRange(48, 120, rangeL, rangeR);
+        VSTEST_CHECK(rangeL == 5 && rangeR == 20);
 
-    // Degenerate clamp when the whole partial range is beyond the new end.
-    rangeL = 30;
-    rangeR = 40;
-    ResizeRange(48, 20, rangeL, rangeR);
-    VSTEST_CHECK(rangeL == 19 && rangeR == 19);
+        // Partial ranges are clamped to the new upper bound.
+        rangeL = 10;
+        rangeR = 20;
+        ResizeRange(48, 16, rangeL, rangeR);
+        VSTEST_CHECK(rangeL == 10 && rangeR == 15);
 
-    // Out-of-bounds size input is clamped before resizing the range.
-    rangeL = 0;
-    rangeR = 47;
-    ResizeRange(48, 5000, rangeL, rangeR);
-    VSTEST_CHECK(rangeL == 0 && rangeR == kMaxSize - 1);
+        // Degenerate clamp when the whole partial range is beyond the new end.
+        rangeL = 30;
+        rangeR = 40;
+        ResizeRange(48, 20, rangeL, rangeR);
+        VSTEST_CHECK(rangeL == 19 && rangeR == 19);
+
+        // Out-of-bounds size input is clamped before resizing the range.
+        rangeL = 0;
+        rangeR = 47;
+        ResizeRange(48, 5000, rangeL, rangeR);
+        VSTEST_CHECK(rangeL == 0 && rangeR == kMaxSize - 1);
+    }
 
     VSTEST_CHECK(SizeFromNormalized(-1.0f) == kMinSize);
     VSTEST_CHECK(SizeFromNormalized(0.0f) == kMinSize);
-    VSTEST_CHECK(SizeFromNormalized(0.5f) == (kMinSize + kMaxSize) / 2);
+    VSTEST_CHECK(SizeFromNormalized(0.5f) ==
+                 static_cast<int>(std::lround((kMinSize + kMaxSize) / 2.0)));
     VSTEST_CHECK(SizeFromNormalized(1.0f) == kMaxSize);
     VSTEST_CHECK(SizeFromNormalized(2.0f) == kMaxSize);
 }
@@ -204,21 +217,23 @@ void TestScriptLimitsRange() {
 }
 
 void TestSpeedRange() {
-    VSTEST_SECTION("Playback speed clamps to [2, 600] and maps from slider");
+    VSTEST_SECTION("Playback speed clamps to configured range and maps from slider");
+    VSTEST_CHECK(kMaxSpeed == VISUALSORT_CONFIG_MAX_ANIMATION_SPEED);
+    VSTEST_CHECK(kMaxSpeed >= kMinSpeed);
     VSTEST_CHECK(ClampSpeed(-10) == kMinSpeed);
     VSTEST_CHECK(ClampSpeed(0) == kMinSpeed);
     VSTEST_CHECK(ClampSpeed(2) == kMinSpeed);
-    VSTEST_CHECK(ClampSpeed(90) == 90);
-    VSTEST_CHECK(ClampSpeed(600) == kMaxSpeed);
-    VSTEST_CHECK(ClampSpeed(601) == kMaxSpeed);
-    VSTEST_CHECK(ClampSpeed(9999) == kMaxSpeed);
+    if (kMaxSpeed >= 90) VSTEST_CHECK(ClampSpeed(90) == 90);
+    VSTEST_CHECK(ClampSpeed(kMaxSpeed) == kMaxSpeed);
+    VSTEST_CHECK(ClampSpeed(kMaxSpeed + 1) == kMaxSpeed);
+    VSTEST_CHECK(ClampSpeed(kMaxSpeed + 1000) == kMaxSpeed);
 
     VSTEST_CHECK(std::fabs(SpeedFromNormalized(-1.0f) - 2.0) < 1e-9);
     VSTEST_CHECK(std::fabs(SpeedFromNormalized(0.0f) - 2.0) < 1e-9);
-    VSTEST_CHECK(std::fabs(SpeedFromNormalized(1.0f) - 600.0) < 1e-9);
-    VSTEST_CHECK(std::fabs(SpeedFromNormalized(2.0f) - 600.0) < 1e-9);
+    VSTEST_CHECK(std::fabs(SpeedFromNormalized(1.0f) - static_cast<double>(kMaxSpeed)) < 1e-9);
+    VSTEST_CHECK(std::fabs(SpeedFromNormalized(2.0f) - static_cast<double>(kMaxSpeed)) < 1e-9);
     const double mid = SpeedFromNormalized(0.5f);
-    VSTEST_CHECK(mid > 2.0 && mid < 600.0);
+    VSTEST_CHECK(mid >= 2.0 && mid <= static_cast<double>(kMaxSpeed));
     VSTEST_CHECK(SpeedFromSliderPosition(0.0f) == kMinSpeed);
     VSTEST_CHECK(SpeedFromSliderPosition(1.0f) == kMaxSpeed);
     VSTEST_CHECK(SpeedFromSliderPosition(-1.0f) == kMinSpeed);

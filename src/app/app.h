@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <random>
@@ -19,6 +20,7 @@
 #include "sorting/sort_types.h"
 #include "ui/core/chart_metrics.h"
 #include "ui/core/gdi_utils.h"
+#include "ui/core/numeric_ranges.h"
 #include "ui/core/theme.h"
 #include "ui/core/ui_context.h"
 #include "ui/core/ui_layout.h"
@@ -256,7 +258,7 @@ private:
     int scriptMaxSteps_ = static_cast<int>(kDefaultMaxSteps);
     int scriptTimeoutMs_ = kJsTimeoutMs;
     bool debugPauseEnabled_ = false;
-    double speedSps_ = 90.0;
+    double speedSps_ = std::min(90.0, static_cast<double>(ui::numeric::kMaxSpeed));
     double stepAccum_ = 0.0;
     std::chrono::steady_clock::time_point lastTick_{};
     std::chrono::steady_clock::time_point lastPaintRequest_{};

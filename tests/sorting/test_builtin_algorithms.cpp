@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "config.h"
 #include "data/data_generator.h"
 #include "sorting/sort_engine.h"
 #include "support/test_harness.h"
@@ -44,9 +45,10 @@ void VerifyRun(const std::string& label, const RunResult& run, const std::vector
 void TestBuiltinsAcrossInputs() {
     VSTEST_SECTION("All built-ins over sizes, distributions and single-element ranges");
     std::mt19937 rng(777);
+    const int sizes[] = {kMinSize, std::min(37, kMaxSize), std::min(96, kMaxSize)};
     for (int b = 0; b < kBuiltinCount; ++b) {
         const auto algorithm = static_cast<BuiltinAlgorithm>(b);
-        for (int n : {8, 37, 96}) {
+        for (int n : sizes) {
             for (int d = 0; d < kDistributionCount; ++d) {
                 DataConfig cfg;
                 cfg.size = n;
@@ -57,13 +59,15 @@ void TestBuiltinsAcrossInputs() {
                           RunBuiltin(algorithm, data, 0, n - 1), data, 0, n - 1);
             }
         }
-        DataConfig cfg;
-        cfg.size = 40;
-        cfg.distribution = Distribution::Random;
-        auto data = GenerateData(cfg, rng);
-        VerifyRun("subrange builtin " + std::to_string(b), RunBuiltin(algorithm, data, 7, 27), data, 7, 27);
-        VerifyRun("single element builtin " + std::to_string(b), RunBuiltin(algorithm, data, 13, 13),
-                  data, 13, 13);
+        if (kMaxSize >= 40) {
+            DataConfig cfg;
+            cfg.size = 40;
+            cfg.distribution = Distribution::Random;
+            auto data = GenerateData(cfg, rng);
+            VerifyRun("subrange builtin " + std::to_string(b), RunBuiltin(algorithm, data, 7, 27), data, 7, 27);
+            VerifyRun("single element builtin " + std::to_string(b), RunBuiltin(algorithm, data, 13, 13),
+                      data, 13, 13);
+        }
     }
 }
 
@@ -83,20 +87,33 @@ void TestCountingSortSemantics() {
 }
 
 void TestMaxSize() {
-    VSTEST_SECTION("Built-in algorithms support the maximum data size of 1000");
-    VSTEST_CHECK(kMaxSize == 1000);
+    VSTEST_SECTION("Built-in algorithms support the configured maximum data size");
+    VSTEST_CHECK(kMaxSize == VISUALSORT_CONFIG_MAX_DATA_SIZE);
     std::mt19937 rng(1000);
+    const int sortSize = std::min(kMaxSize, 1000);
     DataConfig cfg;
-    cfg.size = kMaxSize;
+    cfg.size = sortSize;
     cfg.distribution = Distribution::Random;
     const auto data = GenerateData(cfg, rng);
-    VSTEST_CHECK(static_cast<int>(data.size()) == kMaxSize);
-    const RunResult run = RunBuiltin(BuiltinAlgorithm::Selection, data, 0, kMaxSize - 1);
+    VSTEST_CHECK(static_cast<int>(data.size()) == sortSize);
+    const RunResult run = RunBuiltin(BuiltinAlgorithm::Selection, data, 0, sortSize - 1);
     VSTEST_CHECK_MSG(run.ok, run.error);
     if (run.ok) {
         VSTEST_CHECK(run.steps.size() <= kDefaultMaxSteps);
-        VSTEST_CHECK(run.steps.size() > 400000);  // exceeds the previous 400k step cap
-        VerifyRun("selection n=1000", run, data, 0, kMaxSize - 1);
+        if (sortSize == 1000) {
+            VSTEST_CHECK(run.steps.size() > 400000);  // exceeds the previous 400k step cap
+        }
+        VerifyRun("selection n=" + std::to_string(sortSize), run, data, 0, sortSize - 1);
+    }
+    if (kMaxSize > 1000) {
+        DataConfig maxCfg;
+        maxCfg.size = kMaxSize;
+        maxCfg.distribution = Distribution::Random;
+        const auto maxData = GenerateData(maxCfg, rng);
+        VSTEST_CHECK(static_cast<int>(maxData.size()) == kMaxSize);
+        const RunResult maxRun = RunBuiltin(BuiltinAlgorithm::Counting, maxData, 0, kMaxSize - 1);
+        VSTEST_CHECK_MSG(maxRun.ok, maxRun.error);
+        if (maxRun.ok) VerifyRun("counting max", maxRun, maxData, 0, kMaxSize - 1);
     }
 }
 

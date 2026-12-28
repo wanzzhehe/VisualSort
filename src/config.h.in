@@ -1,0 +1,6 @@
+#pragma once
+
+// Generated from config.h.in by CMake. Do not edit the generated file.
+
+#define VISUALSORT_CONFIG_MAX_ANIMATION_SPEED @VISUALSORT_MAX_ANIMATION_SPEED@
+#define VISUALSORT_CONFIG_MAX_DATA_SIZE @VISUALSORT_MAX_DATA_SIZE@

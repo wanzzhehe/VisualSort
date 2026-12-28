@@ -3,10 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "config.h"
+
 namespace vs {
 
 constexpr int kMinSize = 8;
-constexpr int kMaxSize = 1000;
+constexpr int kMaxSize = VISUALSORT_CONFIG_MAX_DATA_SIZE;
 constexpr int kMinValue = 1;
 constexpr int kMaxValue = 999;
 constexpr std::size_t kDefaultMaxSteps = 1200000;

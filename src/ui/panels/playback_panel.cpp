@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ui/core/numeric_ranges.h"
 #include "ui/widgets/button.h"
 #include "ui/widgets/icon.h"
 #include "ui/widgets/num_field.h"
@@ -15,8 +16,10 @@ using namespace Gdiplus;
 namespace {
 
 float SpeedToT(double speed) {
-    const double s = std::clamp(speed, 2.0, 600.0);
-    return static_cast<float>(std::log(s / 2.0) / std::log(300.0));
+    const double minSpeed = static_cast<double>(numeric::kMinSpeed);
+    const double maxSpeed = static_cast<double>(numeric::kMaxSpeed);
+    const double s = std::clamp(speed, minSpeed, maxSpeed);
+    return static_cast<float>(std::log(s / minSpeed) / std::log(maxSpeed / minSpeed));
 }
 
 }  // namespace

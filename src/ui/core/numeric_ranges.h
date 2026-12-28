@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "config.h"
 #include "sorting/sort_types.h"
 
 namespace vs::ui::numeric {
@@ -10,7 +11,7 @@ namespace vs::ui::numeric {
 // Shared, UI-independent numeric range rules for sliders and input fields.
 
 constexpr int kMinSpeed = 2;
-constexpr int kMaxSpeed = 600;
+constexpr int kMaxSpeed = VISUALSORT_CONFIG_MAX_ANIMATION_SPEED;
 
 inline int ClampSize(int size) {
     return std::clamp(size, kMinSize, kMaxSize);
@@ -101,7 +102,8 @@ inline int SizeFromNormalized(float t) {
 inline double SpeedFromNormalized(float t) {
     const float clamped = Clamp01(t);
     return static_cast<double>(kMinSpeed) *
-           std::pow(static_cast<double>(kMaxSpeed / kMinSpeed), static_cast<double>(clamped));
+           std::pow(static_cast<double>(kMaxSpeed) / static_cast<double>(kMinSpeed),
+                    static_cast<double>(clamped));
 }
 
 inline int SpeedFromSliderPosition(float t) {

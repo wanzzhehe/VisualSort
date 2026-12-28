@@ -1,8 +1,45 @@
 #include "app/field_editor.h"
 
+#include <cstddef>
 #include <utility>
 
+#include "sorting/sort_types.h"
+#include "ui/core/numeric_ranges.h"
+
 namespace vs {
+
+namespace {
+
+constexpr std::size_t DecimalDigits(int value) {
+    std::size_t digits = 1;
+    while (value >= 10) {
+        value /= 10;
+        ++digits;
+    }
+    return digits;
+}
+
+std::size_t MaxInputDigits(int field) {
+    switch (field) {
+        case ui::FieldL:
+        case ui::FieldR:
+            return DecimalDigits(kMaxSize - 1);
+        case ui::FieldSize:
+            return DecimalDigits(kMaxSize);
+        case ui::FieldSpeed:
+            return DecimalDigits(ui::numeric::kMaxSpeed);
+        case ui::FieldMaxSteps:
+            return DecimalDigits(kMaxScriptMaxSteps);
+        case ui::FieldTimeout:
+            return DecimalDigits(kMaxScriptTimeoutMs);
+        case ui::FieldMin:
+        case ui::FieldMax:
+        default:
+            return DecimalDigits(kMaxValue);
+    }
+}
+
+}  // namespace
 
 void FieldEditor::SetText(int field, std::wstring text) {
     if (!ValidField(field)) return;
@@ -45,14 +82,7 @@ void FieldEditor::AppendDigit(wchar_t ch) {
         buffer_.clear();
         selectAll_ = false;
     }
-    std::size_t maxDigits = 3u;
-    if (editingField_ == ui::FieldSize) {
-        maxDigits = 4u;
-    } else if (editingField_ == ui::FieldMaxSteps) {
-        maxDigits = 8u;
-    } else if (editingField_ == ui::FieldTimeout) {
-        maxDigits = 7u;
-    }
+    const std::size_t maxDigits = MaxInputDigits(editingField_);
     if (buffer_.size() < maxDigits) buffer_.push_back(ch);
 }
 

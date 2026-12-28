@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <random>
 #include <vector>
 
@@ -8,7 +9,7 @@
 namespace vs {
 
 struct DataConfig {
-    int size = 48;
+    int size = std::min(48, kMaxSize);
     int valueMin = 1;
     int valueMax = 999;
     Distribution distribution = Distribution::Random;

@@ -204,17 +204,22 @@ cmake --build build
 
 开启后正常关闭窗口会在工作目录生成 `visualsort_trace.csv`，记录每帧的间隔、绘制 / 渲染 / BitBlt / 等待 / 动画推进耗时、线程周期数和 GDI 对象数。
 
+## 编译期上限配置
+
+顶层 CMake 提供 `VISUALSORT_MAX_ANIMATION_SPEED`（默认 `2000`，需 ≥ 2）与 `VISUALSORT_MAX_DATA_SIZE`（默认 `1000`，范围 8–65535）两个缓存选项。配置阶段通过 `configure_file` 将 `src/config.h.in` 渲染为构建目录 `generated/config.h`，`CompilerOptions.cmake` 为所有第一方 target 添加其包含目录；`numeric_ranges.h` 与 `sort_types.h` 分别从 `config.h` 读取 `VISUALSORT_CONFIG_MAX_ANIMATION_SPEED` 和 `VISUALSORT_CONFIG_MAX_DATA_SIZE` 初始化 `kMaxSpeed`、`kMaxSize`，界面滑块、输入框、数据生成与测试均使用同一上限。
+
 ## 工程结构
 
 ```
 VisualSort/
-├─ CMakeLists.txt                 顶层：include 两个 CMake 模块、add_subdirectory(src / tests)
+├─ CMakeLists.txt                 顶层：include 两个 CMake 模块、生成 config.h、add_subdirectory(src / tests)
 ├─ cmake/
 │  ├─ QuickJS.cmake               QuickJS 集成（独立 CMake 文件，仅配置 quickjs target）
 │  ├─ Vulkan.cmake                可选 Vulkan 头文件探测与 VISUALSORT_HAS_VULKAN 开关
 │  └─ CompilerOptions.cmake       通过 target_compile_features/definitions/options 配置第一方 target
 ├─ src/
 │  ├─ CMakeLists.txt              VisualSort 可执行文件
+│  ├─ config.h.in                 编译期上限配置模板（生成 config.h）
 │  ├─ main.cpp                    Win32 入口、窗口过程、DPI、拖放、双缓冲
 │  ├─ app/                        应用控制器（按职责拆分，均实现 App 的成员函数）
 │  │  ├─ app.h                    控制器声明与状态
@@ -326,7 +331,7 @@ ctest --test-dir build --output-on-failure
 | `data.distributions` | `tests/data/test_distributions.cpp` | 92 | 8 种内置分布（含 `N = 1000`）；确定性形状；单值域；规模裁剪；自定义分布守卫 |
 | `scripting.js_sort` | `tests/scripting/test_js_sort.cpp` | 557 | 5 个 JS 排序预设（含 200 元素最坏递归深度）、`CompareValue` 返回值 / 别名 / 计数 / 越界 / NaN / Infinity、`get/set/swap`（含 65535 数值边界、已移除 `markSorted`）、`Debug.Print` / `Debug.Println` / `Debug.Pause`（默认关闭与显式开启）、语法 / 运行时 / 步数 / 超时 |
 | `scripting.js_generator` | `tests/scripting/test_js_generator.cpp` | 162 | 5 个生成器预设（含 `N = 1000`）、取整与裁剪、返回类型 / 长度 / NaN 校验、`readFile` 外部文件（含子目录、缺失文件）、`Debug.Print` / `Debug.Println` / `Debug.Pause`、语法 / 运行时 / 超时错误 |
-| `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–600 及滑块映射 |
+| `ui.numeric_ranges` | `tests/ui/test_ui_numeric.cpp` | 94 | 数值范围 min/max 夹取与交叉约束、排序范围 L/R 夹取与交叉约束、数据规模 8–1000 与范围自动调整、1000 柱密集回退与 200 柱恒定节距布局、脚本最大步数与超时范围裁剪、播放速度 2–2000 及滑块映射 |
 | `ui.button_widget` | `tests/ui/test_button_widget.cpp` | 53 | `ButtonWidget` 按下 / 释放 / 点击回调协议、`Click()` 程序化激活、禁用与隐藏拦截、`OnHover` 进入 / 离开与弹出层抑制、`UiComponent::HitButton` 注册顺序与隐藏回退、`PlaybackPanel` 按钮回调与禁用联动 |
 | `ui.dropdown_widget` | `tests/ui/test_dropdown_widget.cpp` | 60 | `DropdownWidget` 自带项表 / 选中项 / 显示覆盖、弹层几何与底部上翻、条目命中与边距、悬停高亮变化检测、鼠标点击与键盘 Up / Down / Enter / Space / Esc 选择、无效 / 关外操作与触发按钮回调 |
 | `ui.code_editor` | `tests/ui/test_code_editor.cpp` | 58 | `CodeEditor::OnTextChanged`（输入、退格、删除、回车自动缩进、撤销 / 重做、Tab 缩进 / 反缩进），未聚焦输入、光标移动、无变化撤销、程序化 `SetText` 不触发回调；滚轮滚动在每帧 `SetBounds` 下保持位置、上下滚动与夹取、尺寸变化重新夹取；双击选词 / 标点 / 中文单词 / 行号整行 / 双击后拖动扩展 / 行尾与越界行为 |

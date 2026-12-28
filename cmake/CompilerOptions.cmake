@@ -7,6 +7,7 @@ commands so they never leak into unrelated targets (such as QuickJS or tests).
 
 function(visualsort_configure_target target)
     target_compile_features(${target} PUBLIC cxx_std_17)
+    target_include_directories(${target} PRIVATE "${CMAKE_BINARY_DIR}/generated")
 
     target_compile_definitions(${target} PRIVATE
         NOMINMAX

@@ -6,6 +6,7 @@ add_executable(visualsort_tests
 )
 target_include_directories(visualsort_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests")
 target_link_libraries(visualsort_tests PRIVATE
+    visualsort_app
     visualsort_sorting
     visualsort_data
     visualsort_javascript
